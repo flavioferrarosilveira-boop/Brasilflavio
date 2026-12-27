@@ -11,6 +11,7 @@ Painel da economia do Brasil e dos estados, atualizado duas vezes por dia (08h17
 | Contas dos estados | Dívida, servidores, resultado, investimento, ICMS e gasto por área de cada estado |
 | Estados | Mapa, ranking, estados mais pobres e ficha de cada um |
 | Inflação | Alta e peso de cada grupo, preços do dia a dia, busca por produto e regiões |
+| Emprego | Contratações, demissões e vagas com carteira por setor e por estado (Novo Caged) |
 | Setores | Agropecuária, indústria e serviços: peso, crescimento, emprego, salário e cada ramo |
 | Comércio exterior | Importação e exportação por país, produto e estado |
 | Brasil no G20 | Posição do Brasil entre os 19 países do G20, com a União Europeia como referência |

@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from urllib.parse import quote
 from threading import Lock
-import atos, avaliacao, contas, gastos, inflacao, setores
+import atos, avaliacao, caged, contas, gastos, inflacao, setores
 from comum import agora, baixar, baixar_json, gravar, ler, numero
 from config import SGS, IBGE, UFS, IBGE_UF, FOCUS, FMI, BM, PAISES, G20, UE, SECOES
 
@@ -362,6 +362,7 @@ def main():
         list(ex.map(bloco, (("Estados", lambda: estados(series.get("ipca_mes", {}).get("pontos", []))), ("Banco Central, Boletim Focus", focus), ("Comparação mundial", mundo),
                             ("Tesouro Nacional: gasto federal por área", lambda: gastos.coletar(series.get("ipca_mes", {}).get("pontos", []), status)),
                             ("Tesouro Nacional: contas dos estados", lambda: contas.coletar({c: v[0] for c, v in UFS.items()}, series.get("ipca_mes", {}).get("pontos", []), status)),
+                            ("Ministério do Trabalho: Novo Caged por estado", lambda: caged.coletar({v[0]: v[1] for v in UFS.values()}, status)),
                             ("IBGE: inflação por grupo e produto", lambda: inflacao.coletar(baixar_ibge, status)),
                             ("IBGE: economia por setor", lambda: setores.coletar(ibge_categorias, status)),
                      ("Atos oficiais", lambda: atos.coletar(status)))))

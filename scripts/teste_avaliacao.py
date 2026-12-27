@@ -1,4 +1,5 @@
 import unittest
+import caged
 import contas
 import gastos
 import inflacao
@@ -86,6 +87,12 @@ class Testes(unittest.TestCase):
         m, meses = {"a": {"01": 10, "02": 0}, "b": {"01": 0, "02": 10}}, ("01", "02")
         c, total = inflacao.contribuicoes(m, {g: dict.fromkeys(meses, 50) for g in m}, dict.fromkeys(meses, 5))
         self.assertEqual((c, total), ({"a": 5, "b": 5.25}, 10.25))
+
+    def test_caged_le_tabela_e_separa_mato_grosso(self):
+        pg = [["Acumulado do Ano", "Mato Grosso do Sul 30 20 10 1,0", "Mato Grosso 1.050 1.100 -50 -0,2", "9 4 5 1,94 FEDERAÇÃO", "Alagoas"]]
+        self.assertEqual(caged.tabela(pg, {"MS": "Mato Grosso do Sul", "MT": "Mato Grosso", "AL": "Alagoas"}, "Acumulado"),
+                         {"MS": [30, 20, 10], "MT": [1050, 1100, -50], "AL": [9, 4, 5]})
+        self.assertEqual(caged.saldos({"202601": 10, "202602": 7}), {"202602": -3})
 
     def test_receita(self):
         linha = "2026;Março;AC;1.000,50;;2;0;0;0;0;0;0"
