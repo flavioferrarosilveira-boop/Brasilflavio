@@ -3,6 +3,7 @@ import caged
 import contas
 import gastos
 import inflacao
+import pobreza
 import setores
 from avaliacao import comparar, deflacionar, nota, veredito
 from atos import classificar
@@ -93,6 +94,11 @@ class Testes(unittest.TestCase):
         self.assertEqual(caged.tabela(pg, {"MS": "Mato Grosso do Sul", "MT": "Mato Grosso", "AL": "Alagoas"}, "Acumulado"),
                          {"MS": [30, 20, 10], "MT": [1050, 1100, -50], "AL": [9, 4, 5]})
         self.assertEqual(caged.saldos({"202601": 10, "202602": 7}), {"202602": -3})
+
+    def test_pobreza_ignora_anos_vazios(self):
+        d = [{"variavel": "Pobreza nacional", "resultados": [{"series": [{"localidade": {"id": "1"}, "serie": {"2020": "..", "2021": "38.9"}}]}]}]
+        self.assertEqual(pobreza.por_local(d, "pobreza"), {"1": {"2021": 38.9}})
+        self.assertRaises(RuntimeError, pobreza.por_local, d, "Gini")
 
     def test_receita(self):
         linha = "2026;Março;AC;1.000,50;;2;0;0;0;0;0;0"

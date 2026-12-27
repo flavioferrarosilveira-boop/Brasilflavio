@@ -1,5 +1,5 @@
 "use strict";
-const D = {}, ABAS = [["resumo", "Visão geral"], ["inflacao", "Inflação"], ["emprego", "Emprego"], ["setores", "Setores"], ["gastos", "Gasto do governo"], ["contas", "Contas dos estados"], ["ano", "Este ano × ano anterior"], ["futuro", "Próximos 4 anos"], ["estados", "Estados"],
+const D = {}, ABAS = [["resumo", "Visão geral"], ["inflacao", "Inflação"], ["emprego", "Emprego"], ["setores", "Setores"], ["gastos", "Gasto do governo"], ["contas", "Contas dos estados"], ["pobreza", "Pobreza e fome"], ["ano", "Este ano × ano anterior"], ["futuro", "Próximos 4 anos"], ["estados", "Estados"],
   ["comercio", "Comércio exterior"], ["mundo", "Brasil no G20"], ["indicadores", "Indicadores"], ["leis", "Leis e atos"], ["fontes", "Fontes e método"]];
 const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const nf = (v, c = 0) => (Math.abs(v) < 0.5 * 10 ** -c ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
@@ -27,7 +27,7 @@ const S = () => D.indicadores?.series || {};
 const nomes = (a) => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " e " + a.at(-1);
 const seletor = (rot, ops, atual, muda) => h("label", {}, rot, h("select", { onchange: e => muda(e.target.value) }, ops.map(([v, t]) => h("option", { value: v, selected: v === atual }, t))));
 
-const SOBRE = { emprego: "Contratações e demissões com carteira", inflacao: "Alimentos, luz, gasolina e cada produto", setores: "Agropecuária, indústria e serviços", gastos: "Saúde, educação, Previdência e juros", contas: "Dívida, salários, ICMS e investimento", ano: "O que mudou em um ano", futuro: "Projeções até 2030", estados: "Mapa, ricos e pobres", comercio: "Importação e exportação", mundo: "Posição entre os países", indicadores: "Todos os gráficos", leis: "Diário Oficial e Congresso", fontes: "De onde vêm os números" };
+const SOBRE = { pobreza: "Quem vive com menos, em cada estado", emprego: "Contratações e demissões com carteira", inflacao: "Alimentos, luz, gasolina e cada produto", setores: "Agropecuária, indústria e serviços", gastos: "Saúde, educação, Previdência e juros", contas: "Dívida, salários, ICMS e investimento", ano: "O que mudou em um ano", futuro: "Projeções até 2030", estados: "Mapa, ricos e pobres", comercio: "Importação e exportação", mundo: "Posição entre os países", indicadores: "Todos os gráficos", leis: "Diário Oficial e Congresso", fontes: "De onde vêm os números" };
 
 /* ---------- Visão geral ---------- */
 function resumo() {
@@ -64,6 +64,8 @@ function resumo() {
   if (gs) out.push(h("h2", {}, "No gasto do governo"), h("p", {}, gs, " ", h("a", { href: "#gastos" }, "Ver o gasto por área")));
   const ct = contasResumo();
   if (ct) out.push(h("h2", {}, "Nas contas dos estados"), h("p", {}, ct, " ", h("a", { href: "#contas" }, "Ver as contas de cada estado")));
+  const pr = pobrezaResumo();
+  if (pr) out.push(h("h2", {}, "Na pobreza e na fome"), h("p", {}, pr, " ", h("a", { href: "#pobreza" }, "Ver por estado")));
   const m = mundoResumo();
   if (m) out.push(h("h2", {}, "No mundo"), h("p", {}, m));
   const e = estadosResumo();
@@ -454,6 +456,52 @@ function contas() {
     h("p", { class: "fraco peq", style: "margin-top:12px" }, "Os números são declarados pelos próprios estados ao Tesouro Nacional: contas a cada dois meses, dívida e folha a cada quatro. Um estado pode pagar pouca dívida porque negociou uma pausa com a União, e não porque deve pouco. Fonte: ", h("a", { href: "https://siconfi.tesouro.gov.br", target: "_blank", rel: "noopener" }, "Siconfi, relatórios RREO e RGF"), ".")];
 }
 
+/* ---------- Pobreza e fome ---------- */
+let pobMet = "pobreza", pobSel = "MA";
+const POBREZA = {
+  pobreza: ["Pessoas na pobreza", "%", 1, 1, "Parte da população que vive com menos de US$ 8,30 por dia, ajustados pelo custo de vida"],
+  extrema: ["Pessoas na extrema pobreza", "%", 1, .5, "Parte da população que vive com menos de US$ 3 por dia, ajustados pelo custo de vida"],
+  fome: ["Pessoas que passam fome", "%", 1, .5, "Pessoas em casas onde faltou comida até para as crianças ou alguém ficou o dia todo sem comer. O IBGE chama de insegurança alimentar grave"],
+  inseguranca: ["Pessoas com dificuldade para comer bem", "%", 1, 1, "Qualquer grau de insegurança alimentar, da preocupação de faltar comida até a fome"],
+  gini: ["Desigualdade de renda (Gini)", "", 3, .005, "Vai de 0, todos com a mesma renda, a 1, tudo com uma pessoa só"] };
+/* linhas em reais por pessoa por mês, divulgadas pelo IBGE para 2025 */
+const LINHA_2025 = { pobreza: 773, extrema: 279 };
+const doisUltimos = s => { const a = Object.keys(s).sort(); return [s[a.at(-1)], s[a.at(-2)] ?? null]; }, anoFim = s => Object.keys(s).sort().at(-1);
+function pobrezaResumo() {
+  const X = D.pobreza; if (!X) return null;
+  const B = X.brasil, [a, b] = doisUltimos(B.pobreza), [f, g] = doisUltimos(B.fome), l = Object.entries(X.estados).map(([k, x]) => [D.estados?.ufs[k]?.nome || k, x.pobreza[anoFim(B.pobreza)]]).sort((p, q) => q[1] - p[1]);
+  const pct = v => valor(v, "%", 1), rumo = (n, o) => Math.abs(n - o) < .1 ? "o mesmo que" : n < o ? "menos que os" : "mais que os";
+  return `Em ${anoFim(B.pobreza)}, ${pct(a)} dos brasileiros viviam na pobreza, ${rumo(a, b)} ${pct(b)} do ano anterior. Maior taxa: ${l[0][0]} (${pct(l[0][1])}). Menor: ${l.at(-1)[0]} (${pct(l.at(-1)[1])}). A fome atingia ${pct(f)} da população em ${anoFim(B.fome)}, ${rumo(f, g)} ${pct(g)} de um ano antes.`;
+}
+function pobreza() {
+  const X = D.pobreza, tit = h("h1", {}, "Pobreza e fome");
+  if (!X || !D.estados) return [tit, vazio()];
+  const B = X.brasil, BB = { metricas: {}, ufs: {} };
+  for (const [k, [nome, unidade, casas, , explica]] of Object.entries(POBREZA)) BB.metricas[k] = { nome, unidade, casas, explica, tipo: "taxa", bom: -1 };
+  for (const [k, u] of Object.entries(D.estados.ufs)) { const x = X.estados[k]; BB.ufs[k] = { nome: u.nome, x, m: x ? Object.fromEntries(Object.keys(POBREZA).map(q => [q, doisUltimos(x[q])])) : {} }; }
+  const m = BB.metricas[pobMet], us = Object.entries(BB.ufs).filter(([, u]) => u.x), u = BB.ufs[pobSel], fmt = (k, v) => valor(v, POBREZA[k][1], POBREZA[k][2]), escolhe = k => { pobSel = k; desenhar(false); };
+  const mudou = (k, [a, b]) => { if (a == null || b == null) return null; const d = a - b, c = Math.abs(d) < POBREZA[k][3] ? "estavel" : d < 0 ? "melhor" : "pior"; return h("span", { class: "sinal " + c }, `${c === "estavel" ? "●" : d > 0 ? "▲" : "▼"} era ${fmt(k, b)}`); };
+  const kpi = (k, p, ano) => h("div", { class: "cartao" }, h("span", { class: "fraco peq" }, `${POBREZA[k][0]}, ${ano}`), h("span", { class: "num" }, fmt(k, p[0])), mudou(k, p));
+  const populacao = D.contas ? us.reduce((t, [k]) => t + (D.contas.estados[k]?.populacao || 0), 0) : 0, gente = v => populacao > 2e8 ? `mais de ${nf(Math.floor(v / 100 * populacao / 1e6), 0)} milhões de pessoas` : "";
+  const aP = anoFim(B.pobreza), aF = anoFim(B.fome), anos = Object.keys(B.pobreza).sort(), linha = aP === "2025" ? ` Em 2025, isso era R$ ${LINHA_2025.pobreza} por pessoa por mês; na extrema pobreza, R$ ${LINHA_2025.extrema}.` : "";
+  const [bfA, bfB] = doisUltimos(X.bolsa_familia), F = X.fome_brasil, desig = Object.entries(X.idade), nE = us.filter(([, q]) => q.m.pobreza[0] - q.m.pobreza[1] <= -.95).length, pE = us.filter(([, q]) => q.m.pobreza[0] - q.m.pobreza[1] >= .95).length;
+  return [tit, h("p", {}, pobrezaResumo()),
+    h("p", { class: "fraco peq" }, `Pobreza: menos de US$ 8,30 por dia, a linha usada pelo Banco Mundial e pelo IBGE.${linha}`),
+    h("div", { class: "grade kpi" }, kpi("pobreza", doisUltimos(B.pobreza), aP), kpi("extrema", doisUltimos(B.extrema), anoFim(B.extrema)), kpi("fome", doisUltimos(B.fome), aF),
+      h("div", { class: "cartao" }, h("span", { class: "fraco peq" }, `Casas com Bolsa Família, ${anoFim(X.bolsa_familia)}`), h("span", { class: "num" }, nf(bfA / 1000, 1) + " mi"), h("span", { class: "fraco peq" }, `era ${nf(bfB / 1000, 1)} mi`))),
+    populacao > 2e8 && h("p", { class: "fraco peq", style: "margin-top:10px" }, `Na pobreza estão ${gente(B.pobreza[aP])}. A fome atinge ${gente(B.fome[aF])}.`),
+    h("div", { class: "filtros" }, seletor("O que comparar", Object.entries(BB.metricas).map(([k, q]) => [k, q.nome]), pobMet, v => { pobMet = v; desenhar(false); }), seletor("Estado", us.map(([k, q]) => [k, q.nome]).sort((a, b) => a[1].localeCompare(b[1])), pobSel, escolhe)),
+    h("section", { class: "cartao" }, h("h3", {}, m.nome), h("p", { class: "fraco peq" }, `${m.explica}. Dados de ${anoFim(B[pobMet])}. Média do país: ${fmt(pobMet, doisUltimos(B[pobMet])[0])}. Toque em um estado para ver o detalhe.`), D.mapa ? mapaBrasil(pobMet, pobSel, escolhe, BB) : null),
+    h("h2", {}, u.nome), h("div", { class: "grade kpi" }, Object.keys(POBREZA).map(k => kpi(k, u.m[k], anoFim(u.x[k])))),
+    h("div", { class: "grade dois" }, h("section", { class: "cartao" }, h("h3", {}, `Pobreza em ${u.nome} e no país`), h("p", { class: "fraco peq" }, "Parte da população abaixo da linha de pobreza."), linhas({ titulo: "Pobreza", rotulos: anos, rotuloLongo: a => a, tickX: a => (a - anos[0]) % 3 === 0 ? a : "", zero: true, altura: 300, fmt: v => valor(v, "%", 1), series: [{ nome: u.nome, cor: "var(--s2)", valores: anos.map(a => u.x.pobreza[a] ?? null) }, { nome: "Brasil", cor: "var(--s1)", valores: anos.map(a => B.pobreza[a] ?? null) }] })),
+      h("section", { class: "cartao" }, h("h3", {}, "Todos em ordem: " + m.nome.toLowerCase().replace("gini", "Gini")), h("div", { style: "margin-top:12px" }, barras({ titulo: m.nome, linha: 24, fmt: v => fmt(pobMet, v), itens: us.filter(([, q]) => q.m[pobMet][0] != null).sort((a, b) => b[1].m[pobMet][0] - a[1].m[pobMet][0]).map(([k, q]) => ({ nome: q.nome, valor: q.m[pobMet][0], destaque: k === pobSel })) })))),
+    h("div", { class: "grade dois" }, h("section", { class: "cartao" }, h("h3", {}, "Pobreza por idade"), h("p", { class: "fraco peq" }, `Brasil, ${aP}. Em azul, acima da média do país.`), barras({ titulo: "Pobreza por idade", fmt: v => valor(v, "%", 1), itens: desig.map(([n, v]) => ({ nome: n, valor: v, destaque: v > B.pobreza[aP] })) })),
+      h("section", { class: "cartao" }, h("h3", {}, "A fome ao longo dos anos"), h("p", { class: "fraco peq" }, "Brasil, parte da população. O IBGE só mediu nestes anos."), barras({ titulo: "Fome", corResto: "var(--s1)", fmt: v => valor(v, "%", 1), itens: Object.keys(F.grave).sort().map(a => ({ nome: a, valor: F.grave[a], extra: `${valor(F.qualquer[a], "%", 1)} com alguma dificuldade` })) }))),
+    h("h2", {}, "Todos os estados, lado a lado"), h("p", { class: "fraco" }, `Em um ano, a pobreza caiu pelo menos 1 ponto em ${nE} estados e ${pE ? `subiu pelo menos 1 ponto em ${pE}` : "não subiu tanto em nenhum"}.`),
+    tabela(["Estado", "Pobreza", "Um ano antes", "Extrema pobreza", "Fome", "Dificuldade para comer bem", "Gini"], [...us].sort((a, b) => b[1].m.pobreza[0] - a[1].m.pobreza[0]).map(([, q]) => [q.nome, fmt("pobreza", q.m.pobreza[0]), fmt("pobreza", q.m.pobreza[1]), ...["extrema", "fome", "inseguranca", "gini"].map(k => fmt(k, q.m[k][0]))])),
+    h("p", { class: "fraco peq", style: "margin-top:12px" }, "São pesquisas por amostra, feitas uma vez por ano. Em estados pequenos, uma mudança pequena pode ser só margem de erro. Fonte: IBGE, tabelas ", [5877, 5817, 9552, 6665, 6826, 7435, 7449].flatMap((t, k) => [k ? ", " : "", h("a", { href: `https://sidra.ibge.gov.br/tabela/${t}`, target: "_blank", rel: "noopener" }, String(t))]), ".")];
+}
+
 /* ---------- Comércio exterior ---------- */
 let comFluxo = "import";
 function comercio() {
@@ -571,12 +619,12 @@ function fontes() {
     h("p", {}, "A nota mede direção, não nível: um país com dívida alta pode ter nota boa se a dívida estiver caindo. O dólar e as importações aparecem sem julgamento, porque subir pode ser bom ou ruim. Valores marcados como corrigidos pela inflação usam o IPCA."),
     p.length ? tabela(["Indicador", "Peso", "Melhora quando", "Estável se variar menos de"], p.map(x => [x.nome, String(x.peso), x.bom > 0 ? "sobe" : x.bom < 0 ? "cai" : "–", x.comp ? nf(x.comp.limiar, 1) + (x.comp.unidade_variacao === "%" ? "%" : " p.p.") : "–"])) : null,
     h("h2", {}, "Limites"), h("p", {}, "O painel é atualizado duas vezes por dia, mas cada indicador só muda quando o órgão divulga: o dólar é diário, a inflação é mensal, o PIB é trimestral e o PIB dos estados sai com cerca de dois anos de atraso."),
-    h("h2", {}, "O que ainda não está aqui"), h("ul", {}, ["Pobreza e fome", "Bolsa de valores e risco-país", "Atos do Senado e projetos em discussão nas assembleias dos estados"].map(t => h("li", {}, t))),
+    h("h2", {}, "O que ainda não está aqui"), h("ul", {}, ["Bolsa de valores e risco-país", "Atos do Senado e projetos em discussão nas assembleias dos estados"].map(t => h("li", {}, t))),
     h("h2", {}, "Situação da última coleta"), h("p", { class: "fraco" }, f.length ? `${f.length - ruins.length} de ${f.length} coletas funcionaram. Quando uma fonte falha, o painel mantém o último dado válido.` : "Nenhuma coleta registrada."),
     f.length ? tabela(["Fonte", "Situação", "Detalhe"], [...ruins, ...f.filter(x => x.ok)].map(x => [x.fonte, h("span", { class: "sinal " + (x.ok ? "melhor" : "pior") }, x.ok ? "✓ certa" : "✕ falhou"), x.detalhe.length > 70 ? x.detalhe.slice(0, 70) + "…" : x.detalhe])) : null];
 }
 
-const TELAS = { resumo, ano, futuro, estados, inflacao, emprego, setores, gastos, contas, comercio, mundo, indicadores, leis, fontes };
+const TELAS = { resumo, ano, futuro, estados, inflacao, emprego, setores, gastos, contas, pobreza, comercio, mundo, indicadores, leis, fontes };
 function desenhar(topo = true) {
   const id = TELAS[location.hash.slice(1)] ? location.hash.slice(1) : "resumo", main = document.getElementById("conteudo"), y = scrollY;
   dica.some();
@@ -590,7 +638,7 @@ function desenhar(topo = true) {
 }
 addEventListener("hashchange", () => desenhar());
 (async () => {
-  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "inflacao", "caged", "setores", "gastos", "contas", "mapa"].map(async n => {
+  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "inflacao", "caged", "setores", "gastos", "contas", "pobreza", "mapa"].map(async n => {
     try { const r = await fetch(`${n === "mapa" ? "assets" : "data"}/${n}.json`, { cache: "no-cache" }); if (r.ok) D[n] = await r.json(); } catch { /* a tela avisa que falta o dado */ }
   }));
   const g = D.status?.gerado_em;
