@@ -1,0 +1,46 @@
+name: Atualizar painel
+
+on:
+  schedule:
+    - cron: "17 11 * * *"   # 08h17 de Brasília
+    - cron: "43 21 * * *"   # 18h43 de Brasília, depois das divulgações do dia
+  workflow_dispatch:
+  push:
+    paths: ["scripts/**", "assets/**", "index.html", ".github/workflows/atualizar.yml"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: painel
+  cancel-in-progress: false
+
+jobs:
+  painel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m unittest discover -s scripts -p "teste_*.py"
+      - run: python scripts/coletar.py
+      - name: Guardar dados do dia
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || git commit -m "Dados de $(TZ=America/Sao_Paulo date +%d/%m/%Y)"
+          git pull --rebase --quiet origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+      - name: Montar site
+        run: mkdir _site && cp -r index.html assets data _site/
+      - uses: actions/upload-pages-artifact@v3
+      - id: pages
+        uses: actions/deploy-pages@v4

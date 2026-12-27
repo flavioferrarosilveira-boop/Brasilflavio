@@ -1,0 +1,32 @@
+# Brasil em Dia
+
+Painel da economia do Brasil e dos estados, atualizado duas vezes por dia (08h17 e 18h43 de Brasília) com dados oficiais.
+
+| Aba | O que mostra |
+|---|---|
+| Visão geral | Se o país está avançando, com o que melhorou e o que piorou |
+| Este ano × ano anterior | Cada indicador contra o mesmo período do ano anterior |
+| Próximos 4 anos | Projeções do mercado (Focus) e do FMI, e o diário desde 27/12/2026 |
+| Estados | Mapa, ranking, estados mais pobres e ficha de cada um |
+| Brasil × 10 maiores | Posição do Brasil entre as maiores economias |
+| Indicadores | Histórico de todas as séries |
+| Leis e atos | Diário Oficial e Câmara, filtrados por tema econômico |
+| Fontes e método | Cálculo da nota e situação de cada coleta |
+
+## Como funciona
+
+`.github/workflows/atualizar.yml` roda `scripts/coletar.py`, grava os arquivos em `data/` e publica no GitHub Pages. Se uma fonte falhar, o último dado válido é mantido.
+
+Fontes: Banco Central (SGS e Focus), IBGE, Receita Federal, MDIC (Comex Stat), Diário Oficial da União, Câmara dos Deputados, FMI e Banco Mundial.
+
+Para incluir um indicador, acrescente uma linha em `scripts/config.py`.
+
+## Rodar no computador
+
+```bash
+python scripts/coletar.py
+```
+
+```bash
+python -m http.server 8000
+```
