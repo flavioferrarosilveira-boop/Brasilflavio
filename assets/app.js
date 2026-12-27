@@ -73,7 +73,7 @@ function resumo() {
   const e = estadosResumo();
   if (e) out.push(h("h2", {}, "Nos estados"), h("p", {}, e), D.mapa ? h("section", { class: "cartao" }, h("h3", {}, "Mapa da riqueza por pessoa"), h("p", { class: "fraco peq" }, `Renda domiciliar mensal por pessoa, ${D.estados.metricas.renda_pc.periodo}. Toque em um estado para abrir a ficha.`),
     mapaBrasil("renda_pc", null, k => { ufSel = k; ufMet = "renda_pc"; location.hash = "estados"; })) : null);
-  const atos = (D.atos?.atos || []).filter(a => a.relevancia >= 2 && (a.origem === "Congresso" || a.titulo.trim().endsWith(a.data.slice(0, 4)))).slice(0, 4);
+  const atos = (D.atos?.atos || []).filter(a => a.relevancia >= 2 && (a.origem !== "Diário Oficial" || a.titulo.trim().endsWith(a.data.slice(0, 4)))).slice(0, 4);
   if (atos.length) out.push(h("h2", {}, "Últimas decisões com efeito econômico"), h("section", { class: "cartao", style: "margin-top:12px" }, atos.map(ato)));
   return out;
 }
@@ -642,9 +642,17 @@ function indicadores() {
 /* ---------- Leis e atos ---------- */
 let fTema = "", fOrigem = "", fBusca = "", fRel = "1", nAtos = 40;
 function ato(a) {
-  return h("article", { class: "ato" }, h("div", { class: "fraco peq" }, `${dt(a.data)} · ${a.origem} · ${a.orgao}`),
-    h("h3", {}, h("a", { href: a.url, target: "_blank", rel: "noopener" }, a.titulo)), h("p", { class: "peq" }, a.resumo),
-    h("p", { class: "peq" }, h("span", { class: "etiqueta" }, a.tema), a.origem === "Congresso" && h("span", { class: "etiqueta" }, a.tipo), h("b", {}, "Pode afetar: "), a.afeta.join(", ") + ". ", h("span", { class: "fraco" }, a.pista || a.canal)));
+  return h("article", { class: "ato" }, h("div", { class: "fraco peq" }, `${dt(a.data)} · ${a.origem === "Diário Oficial" ? a.origem + " · " : ""}${a.orgao}`),
+    h("h3", {}, h("a", { href: a.url, target: "_blank", rel: "noopener" }, a.titulo + (a.apelido ? `: ${a.apelido}` : ""))), h("p", { class: "peq" }, a.resumo),
+    (a.placar || a.situacao) && h("p", { class: "peq" }, a.placar && h("b", {}, `Placar: ${a.placar[0]} a favor, ${a.placar[1]} contra. `), a.situacao && h("b", {}, a.situacao + ".")),
+    h("p", { class: "peq" }, h("span", { class: "etiqueta" }, a.tema), a.origem !== "Diário Oficial" && h("span", { class: "etiqueta" }, a.tipo), h("b", {}, "Pode afetar: "), a.afeta.join(", ") + ". ", h("span", { class: "fraco" }, a.pista || a.canal)));
+}
+/* medidas provisórias que valem agora e ainda dependem do Congresso */
+function medidasProvisorias() {
+  const M = (D.atos?.mps || []).filter(m => !m.prazo || m.prazo >= new Date().toISOString().slice(0, 10)); if (!M.length) return null;
+  return h("details", { class: "cartao mps" }, h("summary", {}, h("b", {}, `${M.length} medidas provisórias em vigor esperam votação`), M[0].prazo ? `. A primeira vence em ${dt(M[0].prazo)}. Toque para ver.` : ""), h("p", { class: "fraco peq" }, "Já valem como lei, mas perdem a validade se a Câmara e o Senado não votarem até o prazo. As que vencem primeiro aparecem no alto. O prazo é o informado pelo Senado e já desconta o recesso."),
+    h("div", {}, M.map(m => h("article", { class: "ato" }, h("div", { class: "fraco peq" }, m.prazo ? `Votar até ${dt(m.prazo)}${m.prorrogada ? ", último prazo" : ", pode ser prorrogado uma vez"}` : "Sem prazo informado"),
+      h("h3", {}, h("a", { href: m.url, target: "_blank", rel: "noopener" }, m.titulo + (m.apelido ? `: ${m.apelido}` : ""))), h("p", { class: "peq" }, m.resumo), h("p", { class: "peq" }, m.tema && h("span", { class: "etiqueta" }, m.tema), h("span", { class: "fraco" }, m.situacao ? m.situacao + "." : ""))))));
 }
 function leis() {
   const A = D.atos?.atos, tit = h("h1", {}, "Leis e atos que mexem com a economia");
@@ -657,7 +665,7 @@ function leis() {
   };
   lista();
   const uni = k => [...new Set(A.map(a => a[k]))].sort((a, b) => a.localeCompare(b)).map(t => [t, t]);
-  return [tit, h("p", { class: "fraco" }, "Diário Oficial da União e Congresso, filtrados por tema econômico. O tema e o efeito são apontados automaticamente por palavras-chave: servem para saber o que ler, não substituem a leitura do ato."),
+  return [tit, h("p", { class: "fraco" }, "Diário Oficial da União, Câmara e Senado, filtrados por tema econômico. O tema e o efeito são apontados automaticamente por palavras-chave: servem para saber o que ler, não substituem a leitura do ato."), medidasProvisorias(),
     h("div", { class: "filtros" }, seletor("Tema", [["", "Todos os temas"], ...uni("tema")], fTema, v => { fTema = v; lista(); }), seletor("Origem", [["", "Todas"], ...uni("origem")], fOrigem, v => { fOrigem = v; lista(); }),
       seletor("Importância", [["1", "Todos os atos"], ["2", "Leis, MPs, decretos e votações"], ["3", "Só leis e MPs"]], fRel, v => { fRel = v; lista(); }),
       h("label", {}, "Buscar", h("input", { type: "search", value: fBusca, placeholder: "ex.: combustíveis", oninput: e => { fBusca = e.target.value; lista(); } }))), alvo];
@@ -672,7 +680,7 @@ function fontes() {
     h("p", {}, "A nota mede direção, não nível: um país com dívida alta pode ter nota boa se a dívida estiver caindo. O dólar e as importações aparecem sem julgamento, porque subir pode ser bom ou ruim. Valores marcados como corrigidos pela inflação usam o IPCA."),
     p.length ? tabela(["Indicador", "Peso", "Melhora quando", "Estável se variar menos de"], p.map(x => [x.nome, String(x.peso), x.bom > 0 ? "sobe" : x.bom < 0 ? "cai" : "–", x.comp ? nf(x.comp.limiar, 1) + (x.comp.unidade_variacao === "%" ? "%" : " p.p.") : "–"])) : null,
     h("h2", {}, "Limites"), h("p", {}, "O painel é atualizado duas vezes por dia, mas cada indicador só muda quando o órgão divulga: o dólar é diário, a inflação é mensal, o PIB é trimestral e o PIB dos estados sai com cerca de dois anos de atraso."),
-    h("h2", {}, "O que ainda não está aqui"), h("ul", {}, ["Atos do Senado e projetos em discussão nas assembleias dos estados"].map(t => h("li", {}, t))),
+    h("h2", {}, "O que ainda não está aqui"), h("ul", {}, ["Projetos em discussão nas assembleias dos estados"].map(t => h("li", {}, t))),
     h("h2", {}, "Situação da última coleta"), h("p", { class: "fraco" }, f.length ? `${f.length - ruins.length} de ${f.length} coletas funcionaram. Quando uma fonte falha, o painel mantém o último dado válido.` : "Nenhuma coleta registrada."),
     f.length ? tabela(["Fonte", "Situação", "Detalhe"], [...ruins, ...f.filter(x => x.ok)].map(x => [x.fonte, h("span", { class: "sinal " + (x.ok ? "melhor" : "pior") }, x.ok ? "✓ certa" : "✕ falhou"), x.detalhe.length > 70 ? x.detalhe.slice(0, 70) + "…" : x.detalhe])) : null];
 }

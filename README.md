@@ -18,14 +18,14 @@ Painel da economia do Brasil e dos estados, atualizado duas vezes por dia (08h17
 | Comércio exterior | Importação e exportação por país, produto e estado |
 | Brasil no G20 | Posição do Brasil entre os 19 países do G20, com a União Europeia como referência |
 | Indicadores | Histórico de todas as séries |
-| Leis e atos | Diário Oficial e Câmara, filtrados por tema econômico |
+| Leis e atos | Diário Oficial, Câmara e Senado (com placar), por tema econômico, e medidas provisórias em vigor |
 | Fontes e método | Cálculo da nota e situação de cada coleta |
 
 ## Como funciona
 
 `.github/workflows/atualizar.yml` roda `scripts/coletar.py`, grava os arquivos em `data/` e publica no GitHub Pages. Se uma fonte falhar, o último dado válido é mantido.
 
-Fontes: Banco Central (SGS e Focus), IBGE, Receita Federal, Tesouro Nacional (Siconfi), MDIC (Comex Stat), Diário Oficial da União, Câmara dos Deputados, FMI e Banco Mundial.
+Fontes: Banco Central (SGS e Focus), IBGE, Receita Federal, Tesouro Nacional (Siconfi), MDIC (Comex Stat), Diário Oficial da União, Câmara dos Deputados, Senado Federal, B3, Ipeadata, FMI e Banco Mundial.
 
 Para incluir um indicador, acrescente uma linha em `scripts/config.py`.
 

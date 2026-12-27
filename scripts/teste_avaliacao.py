@@ -5,6 +5,7 @@ import gastos
 import inflacao
 import mercado
 import pobreza
+import senado
 import setores
 from avaliacao import comparar, deflacionar, nota, veredito
 from atos import classificar
@@ -106,6 +107,16 @@ class Testes(unittest.TestCase):
         self.assertEqual(mercado.bolsa_b3({"results": [{"day": 5, "rateValue1": None, "rateValue2": "185.000,50"}]}, 2026), {"2026-02-05": 185000.5})
         t = "<tr><td>01-OUT-24</td><td>Moody&#x27;s</td><td>Ba1</td><td>Ba1</td><td>Elevação da nota</td></tr>"
         self.assertEqual(mercado.ler_notas(t)[0], {"data": "2024-10-01", "agencia": "Moody's", "nota": "Ba1", "acao": "Elevação da nota", "degraus": 1})
+
+    def test_senado(self):
+        voto = lambda t, s, n, k: {"codigoMateria": 7, "dataSessao": "2026-12-10", "sequencialSessao": k, "descricaoVotacao": t, "votos": [{"siglaVotoParlamentar": "Sim"}] * s + [{"siglaVotoParlamentar": "Não"}] * n + [{"siglaVotoParlamentar": "AP"}]}
+        v = [voto("Votação nominal do Projeto de Lei nº 1, de 2026.", 47, 25, 1), voto("Votação nominal da Emenda nº 3, destacada.", 10, 60, 2), voto("Votação nominal do Requerimento nº 9.", 1, 1, 3)]
+        self.assertEqual(senado.placares(v), {7: (47, 25)})
+        p = {"id": 1, "codigoMateria": 7, "identificacao": "PLP 299/2026", "apelido": "Ajuste fiscal", "ementa": "Altera a Lei Complementar nº 200.", "siglaTipoDeliberacao": "APROVADA_NO_PLENARIO", "dataDeliberacao": "2026-12-10", "normaGerada": "Lei nº 5 de 15/12/2026"}
+        a = senado.materia(p, {7: (47, 25)})
+        self.assertEqual((a["tema"], a["placar"], a["situacao"]), ("Orçamento e gasto público", [47, 25], "Virou a Lei nº 5 de 15/12/2026"))
+        self.assertIsNone(senado.materia(p | {"apelido": None, "ementa": "Denomina Rodovia Fulano o trecho da BR-116."}, {}))
+        self.assertEqual(senado.prazo({"itensCalendario": [{"papelItem": "PRAZO_ESPERADO", "descricaoItem": "Deliberação da Medida Provisória", "fim": "2027-02-12", "prazoProrrogado": "Não"}]}), ("2027-02-12", False))
 
     def test_receita(self):
         linha = "2026;Março;AC;1.000,50;;2;0;0;0;0;0;0"

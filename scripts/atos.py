@@ -17,21 +17,21 @@ def limpo(s):
 TEMAS = [
     ("Tributos", r"tribut|impost|contribuicao (?:para o|social)|\bpis\b|cofins|\bicms\b|\bibs\b|\bcbs\b|aliquota|isencao|isenta|desonera|simples nacional|\biof\b|\bipi\b|receita federal",
      ["arrecadação", "preços"], "Muda quanto empresas e famílias pagam: afeta a arrecadação e os preços."),
-    ("Orçamento e gasto público", r"orcament|credito (?:extraordinario|suplementar|especial)|execucao financeira|contingenciamento|bloqueio de dotac|arcabouco|divida publica|tesouro nacional|limite de pagamento|despesas? (?:obrigator|discricionar|publica)|programacao financeira",
+    ("Orçamento e gasto público", r"orcament|credito (?:extraordinario|suplementar|especial)|execucao financeira|contingenciamento|bloqueio de dotac|arcabouco|divida publica|tesouro nacional|limite de pagamento|despesas? (?:obrigator|discricionar|publica)|programacao financeira|responsabilidade fiscal|ajuste fiscal|limitacao de empenho|estabilidade macro|recursos transferidos pela uniao|fundo constitucional do distrito|cria \S+ (?:\([^)]*\) )?cargos|cria cargos|reajusta a remuneracao",
      ["resultado primário", "dívida pública"], "Altera a despesa ou a dívida: afeta o resultado primário e o espaço para investir."),
     ("Comércio exterior", r"exportac|importac|antidumping|camex|gecex|aduan|tarifa externa|mercosul|imposto de importacao|acordo comercial",
      ["balança comercial", "câmbio", "indústria"], "Muda o custo de comprar e vender no exterior: afeta a balança comercial e a indústria."),
-    ("Crédito e juros", r"taxa de juros|conselho monetario|banco central|credito rural|financiament|instituic(?:ao|oes) financeir|\bbndes\b|consignado|mercado de capitais|sistema financeiro",
+    ("Crédito e juros", r"taxa de juros|conselho monetario|banco central|credito rural|financiament|instituic(?:ao|oes) financeir|\bbndes\b|consignado|mercado de capitais|operacao de credito|renegociacao de dividas|inadimplen|ativos virtuais|fundo garantidor|sistema financeiro",
      ["crédito", "investimento", "consumo"], "Muda o acesso ou o custo do crédito: afeta consumo e investimento."),
-    ("Trabalho e renda", r"salario minimo|emprego|trabalhador|\bfgts\b|seguro-desemprego|bolsa familia|previdenc|\binss\b|jornada de trabalho|abono salarial|reajuste .*remunerac",
+    ("Trabalho e renda", r"salario minimo|emprego|trabalhador|\bfgts\b|seguro-desemprego|bolsa familia|previdenc|\binss\b|jornada de trabalho|abono salarial|\baprendiz|relacoes de trabalho|condicoes de trabalho|consolidacao das leis do trabalho|reajuste .*remunerac",
      ["emprego", "renda", "gasto público"], "Afeta renda das famílias e custo do trabalho; benefícios também pesam no orçamento."),
     ("Energia e combustíveis", r"energia eletrica|\baneel\b|petroleo|combustive|gas natural|biodiesel|etanol|mineracao|minerais criticos|leilao de (?:energia|transmissao)",
      ["inflação", "indústria", "investimento"], "Energia e combustível entram no custo de quase tudo: afetam inflação e indústria."),
-    ("Infraestrutura", r"infraestrutura|rodovia|ferrovia|portuari|terminal de uso privado|aeroport|concessao de|parceria publico-privada|saneamento|programa de parcerias|debentures incentivadas",
+    ("Infraestrutura", r"infraestrutura|rodovia|ferrovia|portuari|terminal de uso privado|aeroport|concessao de|parceria publico-privada|saneamento|programa de parcerias|marinha mercante|minha casa,? minha vida|debentures incentivadas",
      ["investimento", "produtividade"], "Obras e concessões elevam o investimento e reduzem custo logístico."),
-    ("Agropecuária", r"agropecuar|\bsafra|plano safra|agricultura familiar|preco minimo|defeso|zoneamento agricola",
+    ("Agropecuária", r"agropecuar|\bsafra|plano safra|agricultura familiar|preco minimo|defeso|zoneamento agricola|cultivares|imovel rural",
      ["PIB do agro", "exportações", "preço dos alimentos"], "Afeta produção do campo, exportações e preço dos alimentos."),
-    ("Indústria e inovação", r"politica industrial|nova industria|zona franca|semicondutor|inovacao tecnologica|zona de processamento de exportacao|inteligencia artificial|data ?center",
+    ("Indústria e inovação", r"politica industrial|nova industria|zona franca|semicondutor|inovacao tecnologica|zona de processamento de exportacao|inteligencia artificial|bioeconomia|economia circular|agentes economicos de relevancia|streaming|data ?center",
      ["indústria", "investimento", "emprego"], "Estimula ou regula setores produtivos: afeta indústria e investimento."),
 ]
 TEMAS = [(n, re.compile(r), i, c) for n, r, i, c in TEMAS]
@@ -115,7 +115,7 @@ CAMARA = "https://dadosabertos.camara.leg.br/api/v2"
 
 def _materia(p, tipo, data, rel, situacao):
     c = classificar(p.get("ementa"))
-    return c and {"id": f"cam-{p['id']}", "data": data, "origem": "Congresso", "tipo": tipo,
+    return c and {"id": f"cam-{p['id']}", "data": data, "origem": "Câmara", "tipo": tipo,
                   "titulo": f"{p['siglaTipo']} {p['numero']}/{p['ano']}", "resumo": _curto(p.get("ementa")), "orgao": "Câmara dos Deputados",
                   "situacao": situacao, "url": f"https://www.camara.leg.br/propostas-legislativas/{p['id']}", "relevancia": rel, **c}
 
@@ -146,14 +146,25 @@ def camara():
 
 
 def coletar(status):
-    antigos = {a["id"]: a for a in (ler("atos.json", {}) or {}).get("atos", [])}
-    for nome, fn in (("Diário Oficial da União", dou), ("Câmara dos Deputados", camara)):
+    from senado import medidas, senado
+    anterior = ler("atos.json", {}) or {}
+    antigos = {a["id"]: a for a in anterior.get("atos", [])}
+    for a in antigos.values():
+        if a["origem"] == "Congresso":  # nome usado antes de o Senado entrar
+            a["origem"] = "Câmara"
+    for nome, fn in (("Diário Oficial da União", dou), ("Câmara dos Deputados", camara), ("Senado Federal", senado)):
         try:
             novos = fn()
             antigos.update({a["id"]: a for a in novos})
             status(nome, True, f"{len(novos)} atos com tema econômico")
         except Exception as e:
             status(nome, False, str(e))
+    mps = anterior.get("mps", [])
+    try:
+        mps = medidas()
+        status("Senado: medidas provisórias em vigor", True, f"{len(mps)} medidas")
+    except Exception as e:
+        status("Senado: medidas provisórias em vigor", False, str(e))
     corte = (agora().date() - timedelta(days=45)).isoformat()
     atos = sorted(antigos.values(), key=lambda a: (a["data"], a["relevancia"]), reverse=True)
     # o mesmo ato pode sair em mais de uma edição; leis, MPs, decretos e votações ficam por muito mais tempo que portarias
@@ -162,4 +173,4 @@ def coletar(status):
         unicos.setdefault(limpo(a["titulo"]) + a["orgao"], a)
     atos = [a for a in unicos.values() if a["relevancia"] >= 2 or a["data"] >= corte]
     if atos:
-        gravar("atos.json", {"gerado_em": agora().isoformat(timespec="minutes"), "atos": atos[:2000]})
+        gravar("atos.json", {"gerado_em": agora().isoformat(timespec="minutes"), "mps": mps, "atos": atos[:2000]})
