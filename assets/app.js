@@ -1,6 +1,6 @@
 "use strict";
 const D = {}, ABAS = [["resumo", "Visão geral"], ["ano", "Este ano × ano anterior"], ["futuro", "Próximos 4 anos"], ["estados", "Estados"],
-  ["mundo", "Brasil × 10 maiores"], ["indicadores", "Indicadores"], ["leis", "Leis e atos"], ["fontes", "Fontes e método"]];
+  ["comercio", "Comércio exterior"], ["mundo", "Brasil no G20"], ["indicadores", "Indicadores"], ["leis", "Leis e atos"], ["fontes", "Fontes e método"]];
 const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const nf = (v, c = 0) => (Math.abs(v) < 0.5 * 10 ** -c ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
 const ESC = { "R$ mi": ["R$ ", 1e6], "US$ mi": ["US$ ", 1e6], "R$ bi": ["R$ ", 1e9], "US$ bi": ["US$ ", 1e9], "vínculos": ["", 1], "habitantes": ["", 1] };
@@ -36,7 +36,7 @@ function resumo() {
   const parte = (k, t) => c[k] ? h("span", { class: k, style: `flex:${c[k]}`, title: t }, String(c[k])) : null;
   const cartao = (tit, k, nada) => h("section", { class: "cartao" }, h("h3", {}, tit), lista(k).length ? h("ul", { class: "lista" }, lista(k).map(x =>
     h("li", {}, h("span", {}, x.nome), h("span", {}, valorComp(x, x.comp.atual), h("br"), sinal(x.comp, false))))) : h("p", { class: "fraco" }, nada));
-  const kpis = ["pib_12m", "pib_pc", "pib_4t", "ipca_12m", "selic", "desemprego", "arrecadacao", "divida_bruta", "balanca", "idp", "renda", "dolar"].filter(k => S()[k]);
+  const kpis = ["pib_12m", "pib_pc", "pib_4t", "ipca_12m", "selic", "desemprego", "arrecadacao", "divida_bruta", "exportacoes", "importacoes", "balanca", "idp", "renda", "dolar"].filter(k => S()[k]);
   const out = [h("section", { class: "cartao veredito" },
     h("div", {}, h("span", { class: "fraco" }, "A economia do Brasil está"), h("div", { class: "grande" }, ({ "Avançando": "avançando", "Piorando": "piorando", "Sinais mistos": "com sinais mistos" })[I.veredito] || "sem dados suficientes"),
       h("p", {}, `${c.melhor} de ${tot} indicadores estão melhores que há um ano; ${c.pior} pioraram. ` + frasePrincipal(lista) + fraseMeta())),
@@ -54,7 +54,8 @@ function resumo() {
   const m = mundoResumo();
   if (m) out.push(h("h2", {}, "No mundo"), h("p", {}, m));
   const e = estadosResumo();
-  if (e) out.push(h("h2", {}, "Nos estados"), h("p", {}, e));
+  if (e) out.push(h("h2", {}, "Nos estados"), h("p", {}, e), D.mapa ? h("section", { class: "cartao" }, h("h3", {}, "Mapa da riqueza por pessoa"), h("p", { class: "fraco peq" }, `Renda domiciliar mensal por pessoa, ${D.estados.metricas.renda_pc.periodo}. Toque em um estado para abrir a ficha.`),
+    mapaBrasil("renda_pc", null, k => { ufSel = k; ufMet = "renda_pc"; location.hash = "estados"; })) : null);
   const atos = (D.atos?.atos || []).filter(a => a.relevancia >= 2 && (a.origem === "Congresso" || a.titulo.trim().endsWith(a.data.slice(0, 4)))).slice(0, 4);
   if (atos.length) out.push(h("h2", {}, "Últimas decisões com efeito econômico"), h("section", { class: "cartao", style: "margin-top:12px" }, atos.map(ato)));
   return out;
@@ -136,10 +137,10 @@ function futuro() {
   const M = D.mundo, c = M?.metricas.crescimento;
   if (c && Object.keys(c.paises.BRA || {}).some(a => +a > y0)) {
     const as = Object.keys(c.paises.BRA).filter(a => +a >= y0 - 5 && +a <= y0 + 4).sort(), out10 = grupo().filter(p => p !== "BRA");
-    out.push(h("h2", {}, "Vamos crescer mais que as grandes economias?"), h("section", { class: "cartao", style: "margin-top:12px" },
+    out.push(h("h2", {}, "Vamos crescer mais que o G20?"), h("section", { class: "cartao", style: "margin-top:12px" },
       h("p", { class: "fraco peq" }, `Crescimento real do PIB. De ${y0} em diante, projeção do FMI.`),
       linhas({ titulo: "Crescimento do PIB", rotulos: as, zero: true, fmt: v => valor(v, "%", 1), series: [{ nome: "Brasil", cor: "var(--s1)", valores: as.map(a => c.paises.BRA[a] ?? null) },
-        { nome: "Média das outras grandes economias", cor: "var(--s2)", valores: as.map(a => { const v = out10.map(p => c.paises[p]?.[a]).filter(x => x != null); return v.length ? v.reduce((q, w) => q + w) / v.length : null; }) }] })));
+        { nome: "Média dos outros países do G20", cor: "var(--s2)", valores: as.map(a => { const v = out10.map(p => c.paises[p]?.[a]).filter(x => x != null); return v.length ? v.reduce((q, w) => q + w) / v.length : null; }) }] })));
   }
   const H = D.historico || [];
   if (H.length) {
@@ -152,10 +153,56 @@ function futuro() {
 }
 
 /* ---------- Estados ---------- */
-const GRADE = { RR: [3, 1], AP: [4, 1], AM: [2, 2], PA: [3, 2], MA: [4, 2], CE: [5, 2], RN: [6, 2], AC: [1, 3], RO: [2, 3], TO: [3, 3], PI: [4, 3], PE: [5, 3], PB: [6, 3], MT: [2, 4], GO: [3, 4], BA: [4, 4], SE: [5, 4], AL: [6, 4],
-  MS: [2, 5], DF: [3, 5], MG: [4, 5], ES: [5, 5], SP: [3, 6], RJ: [4, 6], PR: [3, 7], SC: [3, 8], RS: [3, 9] };
+/* rótulos fora do mapa (estados pequenos do litoral): posição vertical na coluna à direita */
+const FORA = ["RN", "PB", "PE", "AL", "SE", "ES", "RJ"];
+function mapaBrasil(met, sel, aoTocar) {
+  const E = D.estados, G = D.mapa, m = E.metricas[met], caixa = h("div", { class: "mapa" });
+  const com = Object.entries(E.ufs).filter(([, u]) => u.m[met]?.[0] != null).sort((a, b) => b[1].m[met][0] - a[1].m[met][0]);
+  const pos = {}, faixa = {}, lim = {};
+  com.forEach(([k, u], i) => { const f = 5 - Math.floor(i * 5 / com.length), v = u.m[met][0]; pos[k] = i + 1; faixa[k] = f; (lim[f] ??= []).push(v); });
+  const fmt = v => valor(v, m.unidade, m.casas);
+  const desenha = () => {
+    const L = caixa.clientWidth, dir = 40, esc = (L - dir) / G.w, A = G.h * esc, fs = L < 420 ? 10.5 : 13;
+    const svg = s("svg", { viewBox: `0 0 ${L} ${A}`, height: A, role: "group", "aria-label": "Mapa do Brasil: " + m.nome });
+    const terra = s("g", { transform: `scale(${esc})` }), rot = s("g", { "pointer-events": "none" });
+    for (const [k, g] of Object.entries(G.ufs)) {
+      const u = E.ufs[k], v = u.m[met]?.[0], f = faixa[k];
+      const p = s("path", { d: g.d, fill: f ? `var(--r${f})` : "var(--grade)", tabindex: 0, role: "button", "aria-pressed": String(k === sel), class: k === sel ? "uf sel" : "uf", "vector-effect": "non-scaling-stroke",
+        "aria-label": `${u.nome}: ${fmt(v)}${pos[k] ? `, ${pos[k]}º de ${com.length}` : ""}` });
+      const mostra = e => { const r = p.getBoundingClientRect(); dica.mostra(e.clientX || r.right, e.clientY || r.top, u.nome, [{ valor: fmt(v), nome: pos[k] ? `· ${pos[k]}º de ${com.length}` : "" }]); };
+      p.addEventListener("pointermove", mostra); p.addEventListener("focus", mostra);
+      p.addEventListener("pointerleave", () => dica.some()); p.addEventListener("blur", () => dica.some());
+      p.addEventListener("click", () => aoTocar(k));
+      p.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); aoTocar(k); } });
+      terra.append(p);
+      let [x, y] = g.c.map(q => q * esc);
+      if (FORA.includes(k)) continue;
+      if (k === "GO") { x -= 13 * esc; y += 12 * esc; }
+      if (k === "TO") y += 6 * esc;
+      if (k === "DF") rot.append(s("text", { x, y: y + 4, "text-anchor": "middle", class: "uft halo", style: `font-size:${fs}px` }, k));
+      else rot.append(s("text", { x, y: y + 4, "text-anchor": "middle", class: "uft", style: `font-size:${fs}px;fill:${f ? `var(--rt${f})` : "var(--tinta2)"}` }, k));
+    }
+    /* o estado escolhido vai por último para o contorno não ficar escondido pelos vizinhos */
+    const atual = terra.querySelector(".sel"); if (atual) terra.append(atual);
+    let antes = -99;
+    FORA.forEach(k => {
+      const [x, y] = G.ufs[k].c.map(q => q * esc), ty = Math.max(y, antes + fs + 2); antes = ty;
+      const tx = k === "ES" || k === "RJ" ? x + (k === "RJ" ? 38 : 34) * Math.max(esc, .8) : L - 26;
+      rot.append(s("path", { d: `M${x} ${y}L${tx - 4} ${ty}`, stroke: "var(--tinta2)", "stroke-width": 1, fill: "none" }), s("circle", { cx: x, cy: y, r: 1.8, fill: "var(--tinta2)" }),
+        s("text", { x: tx, y: ty + 4, class: "uft", style: `font-size:${fs}px;fill:var(--tinta)` }, k));
+    });
+    svg.append(terra, rot); caixa.replaceChildren(svg);
+  };
+  let larg = 0;
+  new ResizeObserver(() => { if (caixa.clientWidth && caixa.clientWidth !== larg) { larg = caixa.clientWidth; desenha(); } }).observe(caixa);
+  const alto = m.unidade === "%" || m.bom < 0 ? "Maiores valores" : { renda_pc: "Os estados mais ricos, por pessoa", pib: "Os estados mais ricos, no total", pib_pc: "Os estados mais ricos, por pessoa" }[met] || "Os primeiros colocados";
+  return h("div", { class: "mapalado" }, caixa, h("div", {}, h("h4", {}, alto),
+    h("ol", { class: "ricos" }, com.slice(0, 7).map(([k, u]) => h("li", {}, h("button", { onclick: () => aoTocar(k) }, h("i", { style: `background:var(--r${faixa[k]})` }), h("span", {}, u.nome), h("b", {}, fmt(u.m[met][0])))))),
+    h("h4", {}, "Cores do mapa"), h("ul", { class: "cores" }, [5, 4, 3, 2, 1].filter(f => lim[f]).map(f => h("li", {}, h("i", { style: `background:var(--r${f})` }),
+      `${fmt(Math.min(...lim[f]))} a ${fmt(Math.max(...lim[f]))}`))), com.length < 27 && h("p", { class: "fraco peq" }, "Estados em cinza não têm este dado.")));
+}
 let ufMet = "renda_pc", ufSel = "SP";
-const varUf = (m, v) => !v || v[0] == null || v[1] == null || !v[1] ? null : m.tipo === "taxa" ? v[0] - v[1] : (v[0] / v[1] - 1) * 100;
+const varUf = (m, v) => !v || v[0] == null || v[1] == null || !v[1] ? null : m.tipo === "taxa" ? v[0] - v[1] : (v[0] - v[1]) / Math.abs(v[1]) * 100;
 const txVar = (m, x) => x === null ? "–" : (x > 0 ? "+" : x < 0 ? "−" : "") + nf(Math.abs(x), 1) + (m.tipo === "taxa" ? " p.p." : "%");
 function estadosResumo() {
   const E = D.estados, m = E?.metricas.renda_pc; if (!m) return null;
@@ -169,12 +216,6 @@ function estados() {
   if (!E || !Object.keys(E.metricas).length) return [tit, vazio()];
   if (!E.metricas[ufMet]) ufMet = Object.keys(E.metricas)[0];
   const m = E.metricas[ufMet], us = Object.entries(E.ufs), com = us.filter(([, u]) => u.m[ufMet]?.[0] != null).sort((a, b) => b[1].m[ufMet][0] - a[1].m[ufMet][0]);
-  const faixa = {}; com.forEach(([k], i) => faixa[k] = 5 - Math.floor(i * 5 / com.length));
-  const mapa = h("div", { class: "mapa" }, us.map(([k, u]) => {
-    const f = faixa[k], v = u.m[ufMet]?.[0], mostra = e => { const r = e.currentTarget.getBoundingClientRect(); dica.mostra(r.right, r.top, u.nome, [{ valor: valor(v, m.unidade, m.casas) }]); };
-    return h("button", { style: `grid-column:${GRADE[k][0]};grid-row:${GRADE[k][1]};` + (f ? `background:var(--r${f});color:var(--rt${f})` : "background:var(--grade);color:var(--tinta2)"), "aria-pressed": String(k === ufSel),
-      "aria-label": `${u.nome}: ${valor(v, m.unidade, m.casas)}`, onclick: () => { ufSel = k; desenhar(false); }, onpointerenter: mostra, onfocus: mostra, onpointerleave: () => dica.some(), onblur: () => dica.some() }, k);
-  }));
   const u = E.ufs[ufSel], pos = k => us.filter(([, x]) => x.m[k]?.[0] != null).sort((a, b) => (E.metricas[k].bom < 0 ? 1 : -1) * (a[1].m[k][0] - b[1].m[k][0])).findIndex(([q]) => q === ufSel) + 1;
   const ficha = h("section", { class: "cartao" }, h("h3", {}, u.nome), h("p", { class: "fraco peq" }, `${u.regiao}. ${u.nota == null ? "" : `Nota de direção ${u.nota} de 100, com ${u.n_sinais} indicadores.`}`),
     h("ul", { class: "lista" }, Object.entries(E.metricas).filter(([k]) => u.m[k]?.[0] != null).map(([k, q]) => {
@@ -186,9 +227,9 @@ function estados() {
   return [tit, h("p", {}, estadosResumo() || ""),
     h("div", { class: "filtros" }, seletor("Indicador", Object.entries(E.metricas).map(([k, x]) => [k, x.nome]), ufMet, v => { ufMet = v; desenhar(false); }),
       seletor("Estado", us.map(([k, x]) => [k, x.nome]).sort((a, b) => a[1].localeCompare(b[1])), ufSel, v => { ufSel = v; desenhar(false); })),
-    h("div", { class: "grade" }, h("section", { class: "cartao" }, h("h3", {}, m.nome), h("p", { class: "fraco peq" }, `${m.explica} ${perIbge(m.periodo, m.freq)}. Toque em um estado para ver a ficha.`), mapa,
-      h("div", { class: "legenda", style: "justify-content:center" }, h("span", {}, "menor"), h("span", {}, [1, 2, 3, 4, 5].map(i => h("i", { class: "q", style: `background:var(--r${i});margin-right:2px` }))), h("span", {}, "maior"))), ficha),
-    h("div", { class: "grade" }, h("section", { class: "cartao" }, h("h3", {}, "Ranking: " + m.nome.replace(/^[A-ZÁ](?=[a-zé])/, c => c.toLowerCase())), h("div", { style: "margin-top:12px" }, barras({ titulo: m.nome, linha: 24, fmt: v => valor(v, m.unidade, m.casas), itens: com.map(([k, x]) => ({ nome: x.nome, valor: x.m[ufMet][0], destaque: k === ufSel, extra: varUf(m, x.m[ufMet]) === null ? "" : txVar(m, varUf(m, x.m[ufMet])) + " sobre o ano anterior" })) }))),
+    h("section", { class: "cartao" }, h("h3", {}, m.nome), h("p", { class: "fraco peq" }, `${m.explica} ${perIbge(m.periodo, m.freq)}. Toque em um estado para ver a ficha.`),
+      D.mapa ? mapaBrasil(ufMet, ufSel, k => { ufSel = k; desenhar(false); }) : null),
+    h("div", { class: "grade" }, h("section", { class: "cartao" }, h("h3", {}, "Todos em ordem: " + m.nome.replace(/^[A-ZÁ](?=[a-zé])/, c => c.toLowerCase())), h("div", { style: "margin-top:12px" }, barras({ titulo: m.nome, linha: 24, fmt: v => valor(v, m.unidade, m.casas), itens: com.map(([k, x]) => ({ nome: x.nome, valor: x.m[ufMet][0], destaque: k === ufSel, extra: varUf(m, x.m[ufMet]) === null ? "" : txVar(m, varUf(m, x.m[ufMet])) + " sobre o ano anterior" })) }))), ficha,
       pobres.length ? h("section", { class: "cartao" }, h("h3", {}, "Os dez estados mais pobres"), h("p", { class: "fraco peq" }, "Pela renda domiciliar por pessoa. Eles estão avançando?"), h("ul", { class: "lista" }, pobres.map(([, x]) => {
         const v = varUf(E.metricas.renda_pc, x.m.renda_pc);
         return h("li", {}, h("span", {}, x.nome, h("br"), h("span", { class: "fraco peq" }, x.regiao)), h("span", {}, valor(x.m.renda_pc[0], "R$", 0), h("br"), h("span", { class: "sinal " + (v > 1 ? "melhor" : v < -1 ? "pior" : "estavel") }, v === null ? "" : (v > 1 ? "▲ " : v < -1 ? "▼ " : "") + txVar(E.metricas.renda_pc, v) + " em um ano")));
@@ -196,39 +237,66 @@ function estados() {
     h("h2", {}, "Todos os estados, lado a lado"), tabela(["Estado", ...col.map(([, x]) => x.nome), "Nota de direção"], us.sort((a, b) => a[1].nome.localeCompare(b[1].nome)).map(([, x]) => [x.nome, ...col.map(([k, q]) => valor(x.m[k]?.[0], q.unidade, q.casas)), x.nota == null ? "–" : String(x.nota)]))];
 }
 
+/* ---------- Comércio exterior ---------- */
+let comFluxo = "import";
+function comercio() {
+  const C = D.comercio, tit = h("h1", {}, "Comércio exterior"), X = S().exportacoes, M = S().importacoes;
+  if (!C) return [tit, vazio()];
+  const [e, i] = ["export", "import"].map(f => C.fluxos[f].total), quando = `jan–${MES[C.mes - 1]} ${C.ano}`, us = v => valor(v, "US$ mi", 0);
+  const dif = p => (p[0] - p[1]) / Math.abs(p[1]) * 100, pct = p => p[1] ? (dif(p) > 0 ? "+" : "−") + nf(Math.abs(dif(p)), 1) + "%" : "novo", sal = [e[0] - i[0], e[1] - i[1]];
+  const kpi = (n, p, d) => h("div", { class: "cartao" }, h("span", { class: "fraco peq" }, n), h("span", { class: "num" }, us(p[0])), h("span", { class: "fraco peq" }, quando), h("span", { class: "sinal neutro" }, `${pct(p)} em um ano`), h("span", { class: "fraco peq" }, d));
+  const mesCheio = new Date(2020, C.mes - 1, 1).toLocaleDateString("pt-BR", { month: "long" });
+  const F = C.fluxos[comFluxo], nome = comFluxo === "import" ? "importações" : "exportações", total = F.total[0];
+  const lista = (o, n) => Object.entries(o).sort((a, b) => b[1][0] - a[1][0]).slice(0, n).map(([k, p]) => ({ nome: k, valor: p[0], extra: `${nf(p[0] / total * 100, 1)}% das ${nome}, ${pct(p)} em um ano` }));
+  const soma12 = x => x.pontos.map((p, k) => k < 11 ? null : [p[0], x.pontos.slice(k - 11, k + 1).reduce((q, w) => q + w[1], 0)]).filter(Boolean).slice(-72);
+  const sx = X && soma12(X), sm = M && soma12(M), cor = comFluxo === "import" ? "var(--s2)" : "var(--s1)";
+  const uf = Object.entries(C.fluxos.export.estados).filter(([k]) => Object.values(D.estados?.ufs || {}).some(u => u.nome === k)).map(([k, p]) => [k, p, C.fluxos.import.estados[k] || [0, 0]]).sort((a, b) => b[2][0] - a[2][0]);
+  const maior = Object.entries(C.fluxos.import.paises).sort((a, b) => b[1][0] - a[1][0])[0];
+  return [tit, h("p", {}, `${C.mes > 1 ? "De janeiro a " + mesCheio : "Em janeiro"} de ${C.ano}, o Brasil importou ${us(i[0])} e exportou ${us(e[0])}: ${sal[0] >= 0 ? "sobraram" : "faltaram"} ${us(Math.abs(sal[0]))}. A maior origem das importações é ${maior[0]}, com ${nf(maior[1][0] / i[0] * 100, 0)}% do total.`),
+    h("div", { class: "grade kpi tres" }, kpi("Importações", i, "O que o Brasil compra de fora"), kpi("Exportações", e, "O que o Brasil vende para fora"), kpi("Saldo comercial", sal, "Exportações menos importações")),
+    sx && sm ? h("section", { class: "cartao", style: "margin-top:16px" }, h("h3", {}, "Importações e exportações em 12 meses"), h("p", { class: "fraco peq" }, "Soma dos últimos 12 meses, pelo Banco Central, que ajusta os dados da alfândega e por isso difere um pouco dos outros números desta página."),
+      linhas({ titulo: "Importações e exportações em 12 meses", rotulos: sx.map(p => p[0]), rotuloLongo: d => "12 meses até " + per(d, "M"), tickX: d => d.slice(5, 7) === "01" ? d.slice(0, 4) : "", fmt: us, series: [{ nome: "Exportações", cor: "var(--s1)", valores: sx.map(p => p[1]) }, { nome: "Importações", cor: "var(--s2)", valores: sx.map(p => sm.find(q => q[0] === p[0])?.[1] ?? null) }] })) : null,
+    h("h2", {}, "De onde, para onde e o quê"), h("div", { class: "filtros" }, seletor("Ver", [["import", "Importações"], ["export", "Exportações"]], comFluxo, v => { comFluxo = v; desenhar(false); })),
+    h("div", { class: "grade dois" }, h("section", { class: "cartao" }, h("h3", {}, comFluxo === "import" ? "De quem o Brasil compra" : "Para quem o Brasil vende"), h("p", { class: "fraco peq" }, quando), barras({ titulo: "Países", fmt: us, corResto: cor, itens: lista(F.paises, 12) })),
+      h("section", { class: "cartao" }, h("h3", {}, comFluxo === "import" ? "O que o Brasil compra" : "O que o Brasil vende"), h("p", { class: "fraco peq" }, quando), barras({ titulo: "Produtos", fmt: us, corResto: cor, itens: lista(F.produtos, 12) }))),
+    h("h2", {}, "Importação e exportação por estado"), h("p", { class: "fraco" }, `${quando}, da maior para a menor importação. A importação conta no estado da empresa que compra, não onde o produto é usado.`),
+    tabela(["Estado", "Importou", "Em um ano", "Exportou", "Em um ano", "Saldo"], uf.map(([k, x, m]) => [k, us(m[0]), pct(m), us(x[0]), pct(x), us(x[0] - m[0])])),
+    h("p", { class: "fraco peq", style: "margin-top:12px" }, h("a", { href: "https://comexstat.mdic.gov.br", target: "_blank", rel: "noopener" }, "MDIC, Comex Stat"))];
+}
+
 /* ---------- Mundo ---------- */
 let munMet = "pib";
-const grupo = () => { const M = D.mundo; return M.top10.includes("BRA") ? M.top10 : [...M.top10, "BRA"]; };
+const grupo = () => D.mundo.g20;
 /* último ano comum: para projeções do FMI, o ano de referência; para dados observados, o mais recente de cada país */
 const doAno = (m, p) => { const x = m.paises[p]; if (!x) return null; const r = D.mundo.ano_ref; if (m.fonte.startsWith("FMI")) return x[r] != null ? [r, x[r]] : null; const a = Object.keys(x).sort().at(-1); return a ? [a, x[a]] : null; };
-function rankPib(a) { const p = D.mundo.metricas.pib.paises; return Object.keys(p).filter(k => p[k][a] != null).sort((x, y) => p[y][a] - p[x][a]).indexOf("BRA") + 1; }
+function rankPib(a) { const p = D.mundo.metricas.pib.paises; return Object.keys(p).filter(k => k !== "EU" && p[k][a] != null).sort((x, y) => p[y][a] - p[x][a]).indexOf("BRA") + 1; }
 function mundoResumo() {
   const M = D.mundo, c = M?.metricas.crescimento; if (!M || !c) return null;
   const b = doAno(c, "BRA"), o = grupo().filter(p => p !== "BRA").map(p => doAno(c, p)?.[1]).filter(x => x != null);
   if (!b || !o.length) return null;
   const med = o.reduce((q, w) => q + w) / o.length, ant = String(+M.ano_ref - 5), r0 = rankPib(ant), ganha = o.filter(x => b[1] > x).length;
   return `O Brasil é a ${M.posicao_brasil}ª maior economia do mundo em ${M.ano_ref}` + (r0 ? (r0 > M.posicao_brasil ? `, subindo da ${r0}ª posição em ${ant}` : r0 < M.posicao_brasil ? `, caindo da ${r0}ª posição em ${ant}` : `, a mesma posição de ${ant}`) : "") +
-    `. O PIB cresce ${valor(b[1], "%", 1)}, contra ${valor(med, "%", 1)} na média das outras grandes economias, e supera ${ganha} das ${o.length}.`;
+    `. O PIB cresce ${valor(b[1], "%", 1)}, contra ${valor(med, "%", 1)} na média dos outros países do G20, e mais que ${ganha} dos ${o.length}.`;
 }
 function mundo() {
-  const M = D.mundo, tit = h("h1", {}, "O Brasil diante das 10 maiores economias");
+  const M = D.mundo, tit = h("h1", {}, "O Brasil no G20");
   if (!M) return [tit, vazio()];
   if (!M.metricas[munMet]) munMet = "pib";
   const m = M.metricas[munMet], g = grupo(), fmt = v => valor(v, m.unidade, m.casas);
-  const it = g.map(p => [p, doAno(m, p)]).filter(x => x[1]).sort((a, b) => b[1][1] - a[1][1]);
-  const y = new Date().getFullYear(), as = [...new Set(g.flatMap(p => Object.keys(m.paises[p] || {})))].filter(a => +a >= y - 10 && +a <= y + 4).sort();
-  const viz = { BRA: "var(--s1)" }, comp = munCmp in M.nomes && munCmp !== "BRA" && g.includes(munCmp) ? munCmp : g.find(p => p !== "BRA");
+  const it = [...g, "EU"].map(p => [p, doAno(m, p)]).filter(x => x[1]).sort((a, b) => b[1][1] - a[1][1]);
+  const y = new Date().getFullYear(), as = [...new Set(g.flatMap(p => Object.keys(m.paises[p] || {})))].filter(a => +a >= y - 10 && +a <= y + (m.fonte.startsWith("FMI") ? 4 : 0)).sort();
+  const viz = { BRA: "var(--s1)" }, comp = munCmp in M.nomes && munCmp !== "BRA" && [...g, "EU"].includes(munCmp) ? munCmp : g.find(p => p !== "BRA");
   const cresc = M.metricas.crescimento?.paises, acum = p => { let f = 1; for (let a = +M.ano_ref - 4; a <= +M.ano_ref; a++) { const v = cresc?.[p]?.[a]; if (v == null) return null; f *= 1 + v / 100; } return (f - 1) * 100; };
   const ac = g.map(p => ({ nome: M.nomes[p], valor: acum(p), destaque: p === "BRA" })).filter(x => x.valor !== null).sort((a, b) => b.valor - a.valor);
-  return [tit, h("p", {}, mundoResumo() || ""),
+  return [tit, h("p", {}, mundoResumo() || ""), h("p", { class: "fraco peq" }, "O G20 tem 19 países, a União Europeia e a União Africana. As posições e médias usam os 19 países; a União Europeia aparece só como referência, para não contar duas vezes Alemanha, França e Itália. A União Africana não tem dados próprios no FMI."),
     h("div", { class: "filtros" }, seletor("Indicador", Object.entries(M.metricas).map(([k, x]) => [k, x.nome]), munMet, v => { munMet = v; desenhar(false); }),
-      seletor("Comparar com", g.filter(p => p !== "BRA").map(p => [p, M.nomes[p]]), comp, v => { munCmp = v; desenhar(false); })),
+      seletor("Comparar com", [...g, "EU"].filter(p => p !== "BRA").map(p => [p, M.nomes[p]]).sort((a, b) => a[1].localeCompare(b[1])), comp, v => { munCmp = v; desenhar(false); })),
     h("div", { class: "grade dois" }, h("section", { class: "cartao" }, h("h3", {}, m.nome), h("p", { class: "fraco peq" }, m.fonte.startsWith("FMI") ? `${m.fonte}, ${M.ano_ref}` : `${m.fonte}, último ano de cada país`),
       barras({ titulo: m.nome, fmt, itens: it.map(([p, v]) => ({ nome: M.nomes[p], valor: v[1], destaque: p === "BRA", extra: "ano " + v[0] })) })),
       h("section", { class: "cartao" }, h("h3", {}, `Brasil e ${M.nomes[comp]} ao longo do tempo`), h("p", { class: "fraco peq" }, m.unidade + (m.fonte.startsWith("FMI") ? `. De ${y} em diante, projeção do FMI.` : "")),
         linhas({ titulo: m.nome, rotulos: as, fmt, altura: 260, zero: m.unidade.startsWith("%"), series: ["BRA", comp].map((p, i) => ({ nome: M.nomes[p], cor: i ? "var(--s2)" : viz.BRA, valores: as.map(a => m.paises[p]?.[a] ?? null) })) }))),
     ac.length ? h("section", { class: "cartao", style: "margin-top:16px" }, h("h3", {}, "Quem mais cresceu em 5 anos"), h("p", { class: "fraco peq" }, `Crescimento real acumulado do PIB, ${+M.ano_ref - 4} a ${M.ano_ref}.`), barras({ titulo: "Crescimento acumulado", fmt: v => valor(v, "%", 1), itens: ac })) : null,
-    h("h2", {}, "Posição do Brasil em cada indicador"), h("p", { class: "fraco" }, `1º é o melhor entre as ${g.length} economias comparadas. No Gini, alguns países medem consumo e não renda, o que reduz o número.`),
+    h("h2", {}, "Posição do Brasil em cada indicador"), h("p", { class: "fraco" }, `1º é o melhor entre os ${g.length} países do G20. No Gini, alguns países medem consumo e não renda, o que reduz o número.`),
     tabela(["Indicador", "Brasil", "Posição", "Melhor do grupo"], Object.values(M.metricas).map(q => {
       const o = g.map(p => [p, doAno(q, p)]).filter(x => x[1]).sort((a, b) => q.bom * (b[1][1] - a[1][1])), i = o.findIndex(x => x[0] === "BRA");
       return i < 0 ? null : [q.nome + (q.unidade.startsWith("% ") ? ` (${q.unidade})` : ""), valor(o[i][1][1], q.unidade, q.casas), `${i + 1}º de ${o.length}`, `${M.nomes[o[0][0]]}, ${valor(o[0][1][1], q.unidade, q.casas)}`];
@@ -290,7 +358,7 @@ function fontes() {
     f.length ? tabela(["Fonte", "Situação", "Detalhe"], [...ruins, ...f.filter(x => x.ok)].map(x => [x.fonte, h("span", { class: "sinal " + (x.ok ? "melhor" : "pior") }, x.ok ? "✓ certa" : "✕ falhou"), x.detalhe.length > 70 ? x.detalhe.slice(0, 70) + "…" : x.detalhe])) : null];
 }
 
-const TELAS = { resumo, ano, futuro, estados, mundo, indicadores, leis, fontes };
+const TELAS = { resumo, ano, futuro, estados, comercio, mundo, indicadores, leis, fontes };
 function desenhar(topo = true) {
   const id = TELAS[location.hash.slice(1)] ? location.hash.slice(1) : "resumo", main = document.getElementById("conteudo"), y = scrollY;
   dica.some();
@@ -303,8 +371,8 @@ function desenhar(topo = true) {
 }
 addEventListener("hashchange", () => desenhar());
 (async () => {
-  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status"].map(async n => {
-    try { const r = await fetch(`data/${n}.json`, { cache: "no-cache" }); if (r.ok) D[n] = await r.json(); } catch { /* a tela avisa que falta o dado */ }
+  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "mapa"].map(async n => {
+    try { const r = await fetch(`${n === "mapa" ? "assets" : "data"}/${n}.json`, { cache: "no-cache" }); if (r.ok) D[n] = await r.json(); } catch { /* a tela avisa que falta o dado */ }
   }));
   const g = D.status?.gerado_em;
   document.getElementById("atualizado").textContent = g ? `Atualizado em ${dt(g.slice(0, 10))} às ${g.slice(11, 16)}` : "";

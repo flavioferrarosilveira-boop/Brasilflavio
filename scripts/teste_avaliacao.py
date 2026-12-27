@@ -1,7 +1,7 @@
 import unittest
 from avaliacao import comparar, deflacionar, nota, veredito
 from atos import classificar
-from coletar import ler_receita
+from coletar import ler_receita, somar_comercio
 
 
 def meses(ano, vals):
@@ -50,6 +50,10 @@ class Testes(unittest.TestCase):
 
     def test_decreto_do_salario_minimo(self):
         self.assertEqual(classificar("Dispõe sobre o valor do salário mínimo")["tema"], "Trabalho e renda")
+
+    def test_comercio_ignora_meses_sem_par(self):
+        l = [{"year": a, "monthNumber": m, "state": "Acre", "metricFOB": "1000000"} for a, m in (("2025", "01"), ("2025", "12"), ("2026", "01"))]
+        self.assertEqual(somar_comercio(l, "state", 2026, 1), {"Acre": [1, 1]})
 
     def test_receita(self):
         linha = "2026;Março;AC;1.000,50;;2;0;0;0;0;0;0"

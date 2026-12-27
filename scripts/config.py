@@ -22,7 +22,7 @@ SGS = {
     "nominal": s(5727, "Contas públicas", "Resultado nominal em 12 meses", "% do PIB", "taxa", 1, 1, "Resultado com os juros da dívida. Negativo é déficit.", 2, fator=-1, zero=True),
     "divida_bruta": s(13762, "Contas públicas", "Dívida bruta do governo", "% do PIB", "taxa", -1, 2, "Quanto o governo deve em relação ao tamanho da economia.", 1, limiar=0.5),
     "exportacoes": s(22708, "Setor externo", "Exportações", "US$ mi", "soma", 1, 1, "Vendas de bens ao exterior.", 0),
-    "importacoes": s(22709, "Setor externo", "Importações", "US$ mi", "soma", 0, 0, "Compras de bens do exterior.", 0),
+    "importacoes": s(22709, "Setor externo", "Importações", "US$ mi", "soma", 0, 0, "Compras de bens do exterior. Alta pode ser indústria comprando máquinas ou produto nacional perdendo espaço.", 0),
     "balanca": s(22707, "Setor externo", "Balança comercial", "US$ mi", "soma", 1, 1, "Exportações menos importações de bens.", 0, zero=True),
     "conta_corrente": s(23079, "Setor externo", "Transações correntes em 12 meses", "% do PIB", "taxa", 1, 1, "Saldo do país com o exterior: comércio, serviços e rendas.", 2, zero=True),
     "idp": s(22885, "Investimento", "Investimento estrangeiro direto", "US$ mi", "soma", 1, 1, "Dinheiro de fora aplicado em empresas no Brasil.", 0),
@@ -109,7 +109,21 @@ BM = {
     "idp": dict(codigo="BX.KLT.DINV.WD.GD.ZS", nome="Investimento estrangeiro recebido", unidade="% do PIB", casas=1, bom=1),
     "gini": dict(codigo="SI.POV.GINI", nome="Desigualdade (Gini)", unidade="pontos", casas=1, bom=-1),
 }
-# Candidatas às dez maiores: a lista final é recalculada a cada coleta pelo PIB em dólar.
+# Países do G20 e mais alguns grandes, usados só para calcular a posição do Brasil no mundo.
 PAISES = {"USA": "Estados Unidos", "CHN": "China", "DEU": "Alemanha", "JPN": "Japão", "IND": "Índia", "GBR": "Reino Unido",
           "FRA": "França", "ITA": "Itália", "CAN": "Canadá", "BRA": "Brasil", "RUS": "Rússia", "ESP": "Espanha", "KOR": "Coreia do Sul",
-          "AUS": "Austrália", "MEX": "México", "IDN": "Indonésia", "TUR": "Turquia", "NLD": "Países Baixos", "SAU": "Arábia Saudita"}
+          "AUS": "Austrália", "MEX": "México", "IDN": "Indonésia", "TUR": "Turquia", "NLD": "Países Baixos", "SAU": "Arábia Saudita", "ARG": "Argentina", "ZAF": "África do Sul"}
+# Os 19 países do G20. A União Europeia, também membro, aparece à parte para não contar duas vezes
+# Alemanha, França e Itália. A União Africana não tem dados próprios nessas fontes.
+G20 = ["ARG", "AUS", "BRA", "CAN", "CHN", "FRA", "DEU", "IND", "IDN", "ITA", "JPN", "MEX", "RUS", "SAU", "ZAF", "KOR", "TUR", "GBR", "USA"]
+UE = "União Europeia (bloco)"
+
+# Seções da nomenclatura de produtos, com nome curto (o oficial é longo demais para o gráfico)
+SECOES = [("Máquinas e aparelhos", "Máquinas e eletrônicos"), ("Produtos das indústrias químicas", "Químicos, remédios e adubos"),
+          ("Material de transporte", "Veículos, aviões e navios"), ("Produtos minerais", "Petróleo e minérios"), ("Metais comuns", "Metais, como aço e alumínio"),
+          ("Plásticos", "Plásticos e borracha"), ("Instrumentos e aparelhos de", "Instrumentos médicos e de precisão"), ("Matérias têxteis", "Têxteis e roupas"),
+          ("Produtos do reino vegetal", "Vegetais, como soja, milho e trigo"), ("Animais vivos", "Carnes, peixes e laticínios"),
+          ("Gorduras", "Óleos vegetais e gorduras"), ("Produtos das ind", "Alimentos, bebidas e fumo"),
+          ("Peles", "Couros e peles"), ("Madeira", "Madeira"), ("Pastas de madeira", "Celulose e papel"), ("Calçado", "Calçados"),
+          ("Obras de pedra", "Vidro, cerâmica e pedras"), ("Pérolas", "Ouro e pedras preciosas"), ("Armas", "Armas e munições"),
+          ("Mercadorias e produtos diversos", "Móveis, brinquedos e outros"), ("Objetos de arte", "Arte e antiguidades")]

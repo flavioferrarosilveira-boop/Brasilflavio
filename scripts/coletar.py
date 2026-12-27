@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from urllib.parse import quote
 import atos, avaliacao
 from comum import agora, baixar, baixar_json, gravar, ler, numero
-from config import SGS, IBGE, UFS, IBGE_UF, FOCUS, FMI, BM, PAISES
+from config import SGS, IBGE, UFS, IBGE_UF, FOCUS, FMI, BM, PAISES, G20, UE, SECOES
 
 STATUS = []
 
@@ -127,6 +127,36 @@ def receita(novas, atual):
             novas["arrecadacao"] = atual["arrecadacao"]
 
 
+# ---------- comércio exterior ----------
+def somar_comercio(linhas, campo, ano, mes):
+    """{nome: [acumulado do ano, mesmos meses do ano anterior]} em US$ milhões."""
+    r = {}
+    for x in linhas:
+        if int(x["monthNumber"]) <= mes and int(x["year"]) in (ano, ano - 1):
+            r.setdefault(x[campo], [0, 0])[ano - int(x["year"])] += float(x["metricFOB"]) / 1e6
+    return {k: [round(v, 2) for v in p] for k, p in r.items()}
+
+
+def comercio():
+    api = "https://api-comexstat.mdic.gov.br/general"
+    fim = baixar_json(api + "/dates/updated")["data"]
+    ano, mes = int(fim["year"]), int(fim["monthNumber"])
+    curto = lambda n: next((c for p, c in SECOES if n.startswith(p)), n[:40])
+    fluxos = {}
+    for fluxo in ("export", "import"):
+        f = fluxos[fluxo] = {}
+        for det, chave in (("state", "estados"), ("country", "paises"), ("section", "produtos")):
+            lst = baixar_json(api + "?language=pt", {"flow": fluxo, "monthDetail": True, "period": {"from": f"{ano - 1}-01", "to": f"{ano}-{mes:02d}"},
+                              "filters": [], "details": [det], "metrics": ["metricFOB"]}, espera=120)["data"]["list"]
+            f[chave] = somar_comercio(lst, det, ano, mes)
+        f["total"] = [round(sum(v[i] for v in f["paises"].values()), 1) for i in (0, 1)]
+        f["produtos"] = {curto(k): v for k, v in f["produtos"].items()}
+        f["paises"] = dict(sorted(f["paises"].items(), key=lambda x: -x[1][0])[:40])
+    r = {"gerado_em": agora().isoformat(timespec="minutes"), "ano": ano, "mes": mes, "fluxos": fluxos}
+    gravar("comercio.json", r)
+    return r
+
+
 # ---------- estados ----------
 def estados(ipca):
     velho = ler("estados.json", {}) or {}
@@ -169,25 +199,22 @@ def estados(ipca):
     except Exception as e:
         status("Estados: PIB por pessoa (IBGE)", False, str(e))
 
-    # Exportações por estado: acumulado do ano contra os mesmos meses do ano anterior
+    # Exportações, importações e saldo por estado
     try:
-        fim = baixar_json("https://api-comexstat.mdic.gov.br/general/dates/updated")["data"]
-        ano, mes = int(fim["year"]), int(fim["monthNumber"])
-        def exp(a):
-            r = baixar_json("https://api-comexstat.mdic.gov.br/general?language=pt",
-                            {"flow": "export", "monthDetail": False, "period": {"from": f"{a}-01", "to": f"{a}-{mes:02d}"},
-                             "filters": [], "details": ["state"], "metrics": ["metricFOB"]}, espera=120)
-            return {x["state"]: float(x["metricFOB"]) / 1e6 for x in r["data"]["list"]}
-        a, b = exp(ano), exp(ano - 1)
-        vals = {s: (a.get(u["nome"]), b.get(u["nome"])) for s, u in ufs.items()}
-        if sum(v[0] is not None for v in vals.values()) < 20:
-            raise RuntimeError("nomes de UF não reconhecidos: " + ", ".join(list(a)[:5]))
-        por("exportacoes", {"nome": "Exportações no ano", "unidade": "US$ mi", "casas": 0, "bom": 1, "tipo": "valor", "freq": "Y",
-                            "explica": f"Vendas ao exterior de janeiro ao mês {mes:02d}.", "fonte": "MDIC, Comex Stat",
-                            "url": "https://comexstat.mdic.gov.br"}, vals, f"{ano}{mes:02d}", f"{ano - 1}{mes:02d}")
-        status("Estados: exportações (MDIC Comex Stat)", True, f"até {mes:02d}/{ano}")
+        com = comercio()
+        per, ant = f"{com['ano']}{com['mes']:02d}", f"{com['ano'] - 1}{com['mes']:02d}"
+        exp, imp = ({s: com["fluxos"][f]["estados"].get(u["nome"], (None, None)) for s, u in ufs.items()} for f in ("export", "import"))
+        if sum(v[0] is not None for v in exp.values()) < 20:
+            raise RuntimeError("nomes de UF não reconhecidos")
+        saldo = {s: tuple(None if None in (x, y) else x - y for x, y in zip(exp[s], imp[s])) for s in ufs}
+        for mid, nome, bom, vals, txt in (("exportacoes", "Exportações no ano", 1, exp, "Vendas ao exterior."),
+                                          ("importacoes", "Importações no ano", 0, imp, "Compras do exterior, pelo estado da empresa que importa."),
+                                          ("saldo", "Saldo comercial no ano", 0, saldo, "Exportações menos importações.")):
+            por(mid, {"nome": nome, "unidade": "US$ mi", "casas": 0, "bom": bom, "tipo": "valor", "freq": "Y", "explica": txt,
+                      "fonte": "MDIC, Comex Stat", "url": "https://comexstat.mdic.gov.br"}, vals, per, ant)
+        status("Comércio exterior por estado, país e produto (MDIC)", True, f"até {com['mes']:02d}/{com['ano']}")
     except Exception as e:
-        status("Estados: exportações (MDIC Comex Stat)", False, str(e))
+        status("Comércio exterior por estado, país e produto (MDIC)", False, str(e))
 
     # Arrecadação federal por estado, corrigida pelo IPCA
     if RFB_UF and ipca:
@@ -251,7 +278,7 @@ def mundo():
             v = baixar_json(f"https://www.imf.org/external/datamapper/api/v1/{cfg['codigo']}")["values"][cfg["codigo"]]
             m[mid] = {**{k: x for k, x in cfg.items() if k != "codigo"}, "fonte": "FMI, World Economic Outlook",
                       "url": f"https://www.imf.org/external/datamapper/{cfg['codigo']}@WEO",
-                      "paises": {p: {a: round(x, 4) for a, x in v[p].items() if int(a) >= ano - 12 and x is not None} for p in PAISES if p in v}}
+                      "paises": {p: {a: round(x, 4) for a, x in v[p].items() if int(a) >= ano - 12 and x is not None} for p in [*PAISES, "EU"] if p in v}}
             ok += 1
         except Exception as e:
             status(f"FMI: {cfg['nome']}", False, str(e))
@@ -262,12 +289,12 @@ def mundo():
             continue
         alvo = cfg.get("reserva_de") or mid
         try:
-            d = baixar_json(f"https://api.worldbank.org/v2/country/{';'.join(PAISES)}/indicator/{cfg['codigo']}"
+            d = baixar_json(f"https://api.worldbank.org/v2/country/{';'.join([*PAISES, 'EUU'])}/indicator/{cfg['codigo']}"
                             f"?format=json&per_page=2000&date={ano - 12}:{ano}")[1]
             pa = {}
             for x in d:
                 if x["value"] is not None:
-                    pa.setdefault(x["countryiso3code"], {})[x["date"]] = round(x["value"] * cfg.get("fator", 1), 4)
+                    pa.setdefault(x["countryiso3code"].replace("EUU", "EU"), {})[x["date"]] = round(x["value"] * cfg.get("fator", 1), 4)
             m[alvo] = {**{k: x for k, x in cfg.items() if k not in ("codigo", "reserva_de", "fator")}, "fonte": "Banco Mundial",
                        "url": f"https://data.worldbank.org/indicator/{cfg['codigo']}", "paises": pa}
             status(f"Banco Mundial: {cfg['nome']}", True, f"{len(pa)} países")
@@ -277,9 +304,9 @@ def mundo():
         return
     pib = m["pib"]["paises"]
     ref = str(ano) if all(str(ano) in pib[p] for p in ("BRA", "USA", "CHN")) else max(pib["BRA"])
-    ordem = sorted((p for p in pib if ref in pib[p]), key=lambda p: -pib[p][ref])
-    gravar("mundo.json", {"gerado_em": agora().isoformat(timespec="minutes"), "ano_ref": ref, "top10": ordem[:10],
-                          "posicao_brasil": ordem.index("BRA") + 1, "nomes": PAISES, "metricas": m})
+    ordem = sorted((p for p in pib if p != "EU" and ref in pib[p]), key=lambda p: -pib[p][ref])
+    gravar("mundo.json", {"gerado_em": agora().isoformat(timespec="minutes"), "ano_ref": ref, "g20": G20,
+                          "posicao_brasil": ordem.index("BRA") + 1, "nomes": {**PAISES, "EU": UE}, "metricas": m})
 
 
 # ---------- resumo ----------
