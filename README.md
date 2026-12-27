@@ -10,6 +10,7 @@ Painel da economia do Brasil e dos estados, atualizado duas vezes por dia (08h17
 | Gasto do governo | Para onde vai o dinheiro federal: saúde, educação, Previdência, juros e demais áreas |
 | Contas dos estados | Dívida, servidores, resultado, investimento, ICMS e gasto por área de cada estado |
 | Pobreza e fome | Pobreza, extrema pobreza, fome e desigualdade por estado |
+| Bolsa e risco-país | Ibovespa, nota de crédito do Brasil, juros de 10 anos e o antigo EMBI+ |
 | Estados | Mapa, ranking, estados mais pobres e ficha de cada um |
 | Inflação | Alta e peso de cada grupo, preços do dia a dia, busca por produto e regiões |
 | Emprego | Contratações, demissões e vagas com carteira por setor e por estado (Novo Caged) |

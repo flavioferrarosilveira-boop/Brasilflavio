@@ -1,5 +1,5 @@
 "use strict";
-const D = {}, ABAS = [["resumo", "Visão geral"], ["inflacao", "Inflação"], ["emprego", "Emprego"], ["setores", "Setores"], ["gastos", "Gasto do governo"], ["contas", "Contas dos estados"], ["pobreza", "Pobreza e fome"], ["ano", "Este ano × ano anterior"], ["futuro", "Próximos 4 anos"], ["estados", "Estados"],
+const D = {}, ABAS = [["resumo", "Visão geral"], ["inflacao", "Inflação"], ["emprego", "Emprego"], ["setores", "Setores"], ["gastos", "Gasto do governo"], ["contas", "Contas dos estados"], ["pobreza", "Pobreza e fome"], ["mercado", "Bolsa e risco-país"], ["ano", "Este ano × ano anterior"], ["futuro", "Próximos 4 anos"], ["estados", "Estados"],
   ["comercio", "Comércio exterior"], ["mundo", "Brasil no G20"], ["indicadores", "Indicadores"], ["leis", "Leis e atos"], ["fontes", "Fontes e método"]];
 const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const nf = (v, c = 0) => (Math.abs(v) < 0.5 * 10 ** -c ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
@@ -27,7 +27,7 @@ const S = () => D.indicadores?.series || {};
 const nomes = (a) => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " e " + a.at(-1);
 const seletor = (rot, ops, atual, muda) => h("label", {}, rot, h("select", { onchange: e => muda(e.target.value) }, ops.map(([v, t]) => h("option", { value: v, selected: v === atual }, t))));
 
-const SOBRE = { pobreza: "Quem vive com menos, em cada estado", emprego: "Contratações e demissões com carteira", inflacao: "Alimentos, luz, gasolina e cada produto", setores: "Agropecuária, indústria e serviços", gastos: "Saúde, educação, Previdência e juros", contas: "Dívida, salários, ICMS e investimento", ano: "O que mudou em um ano", futuro: "Projeções até 2030", estados: "Mapa, ricos e pobres", comercio: "Importação e exportação", mundo: "Posição entre os países", indicadores: "Todos os gráficos", leis: "Diário Oficial e Congresso", fontes: "De onde vêm os números" };
+const SOBRE = { mercado: "Ibovespa, nota de crédito e juros do governo", pobreza: "Quem vive com menos, em cada estado", emprego: "Contratações e demissões com carteira", inflacao: "Alimentos, luz, gasolina e cada produto", setores: "Agropecuária, indústria e serviços", gastos: "Saúde, educação, Previdência e juros", contas: "Dívida, salários, ICMS e investimento", ano: "O que mudou em um ano", futuro: "Projeções até 2030", estados: "Mapa, ricos e pobres", comercio: "Importação e exportação", mundo: "Posição entre os países", indicadores: "Todos os gráficos", leis: "Diário Oficial e Congresso", fontes: "De onde vêm os números" };
 
 /* ---------- Visão geral ---------- */
 function resumo() {
@@ -66,6 +66,8 @@ function resumo() {
   if (ct) out.push(h("h2", {}, "Nas contas dos estados"), h("p", {}, ct, " ", h("a", { href: "#contas" }, "Ver as contas de cada estado")));
   const pr = pobrezaResumo();
   if (pr) out.push(h("h2", {}, "Na pobreza e na fome"), h("p", {}, pr, " ", h("a", { href: "#pobreza" }, "Ver por estado")));
+  const me = mercadoResumo();
+  if (me) out.push(h("h2", {}, "Na Bolsa e no risco do país"), h("p", {}, me, " ", h("a", { href: "#mercado" }, "Ver a Bolsa e a nota do Brasil")));
   const m = mundoResumo();
   if (m) out.push(h("h2", {}, "No mundo"), h("p", {}, m));
   const e = estadosResumo();
@@ -456,6 +458,57 @@ function contas() {
     h("p", { class: "fraco peq", style: "margin-top:12px" }, "Os números são declarados pelos próprios estados ao Tesouro Nacional: contas a cada dois meses, dívida e folha a cada quatro. Um estado pode pagar pouca dívida porque negociou uma pausa com a União, e não porque deve pouco. Fonte: ", h("a", { href: "https://siconfi.tesouro.gov.br", target: "_blank", rel: "noopener" }, "Siconfi, relatórios RREO e RGF"), ".")];
 }
 
+/* ---------- Bolsa e risco do país ---------- */
+let bolsaPer = "ano";
+const AGENCIAS = ["Moody's", "Standard & Poor's", "Fitch"];
+const diaBr = d => d.split("-").reverse().join("/");
+const selo = g => g == null ? "" : g <= 0 ? "tem o selo de bom pagador" : g === 1 ? "falta 1 degrau para o selo de bom pagador" : `faltam ${g} degraus para o selo de bom pagador`;
+function contaBolsa() {
+  const B = D.mercado?.bolsa; if (!B) return null;
+  const dias = Object.keys(B.diario).sort(), u = dias.at(-1), v = B.diario[u], var_ = a => a ? (v / a - 1) * 100 : null;
+  const ha12 = dias.filter(d => d <= `${u.slice(0, 4) - 1}${u.slice(4)}`).at(-1), topo = dias.reduce((a, d) => B.diario[d] > B.diario[a] ? d : a, dias[0]);
+  const saltos = dias.slice(1).map((d, k) => [d, (B.diario[d] / B.diario[dias[k]] - 1) * 100]).sort((p, q) => p[1] - q[1]);
+  return { u, v, dias, topo, tombo: saltos[0], pulo: saltos.at(-1), noDia: var_(B.diario[dias.at(-2)]), noAno: var_(B.mensal[`${u.slice(0, 4) - 1}-12`]), em12: var_(B.diario[ha12]), doTopo: var_(B.diario[topo]) };
+}
+function mercadoResumo() {
+  const b = contaBolsa(), J = D.mercado?.juros?.prefixado, N = D.mercado?.notas; if (!b || !J || !N) return null;
+  const f = AGENCIAS.map(a => N.find(n => n.agencia === a)?.degraus), sem = f.every(g => g > 0);
+  return `A Bolsa fechou em ${nf(b.v, 0)} pontos em ${diaBr(b.u)}, ${b.noAno < 0 ? "queda" : "alta"} de ${nf(Math.abs(b.noAno), 1)}% no ano. Para pegar dinheiro emprestado por cerca de 10 anos, o governo paga ${nf(J.taxa, 1)}% ao ano, ${Math.abs(J.taxa - J.taxa_antes) < .1 ? "praticamente o mesmo que" : J.taxa > J.taxa_antes ? "mais que os " + nf(J.taxa_antes, 1) + "% de" : "menos que os " + nf(J.taxa_antes, 1) + "% de"} um ano antes. ${sem ? "Nenhuma das três grandes agências dá ao Brasil o selo de bom pagador." : "Pelo menos uma das três grandes agências dá ao Brasil o selo de bom pagador."}`;
+}
+function mercado() {
+  const X = D.mercado, tit = h("h1", {}, "Bolsa e risco-país"), b = contaBolsa();
+  if (!X || !b || !X.juros || !X.notas) return [tit, vazio()];
+  const P = X.juros.prefixado, I = X.juros.ipca, B = X.bolsa, um = v => `${v > 0 ? "+" : ""}${nf(v, 1)}%`;
+  const cart = (t, n, s, c) => h("div", { class: "cartao" }, h("span", { class: "fraco peq" }, t), h("span", { class: "num" }, n), h("span", { class: c ? "sinal " + c : "fraco peq" }, s));
+  const cor = v => Math.abs(v) < .05 ? "estavel" : v > 0 ? "melhor" : "pior", seta = v => v > 0 ? "▲ " : "▼ ";
+  const jur = J => { const d = J.taxa - J.taxa_antes; return [`${nf(J.taxa, 2)}%`, `${Math.abs(d) < .1 ? "●" : d > 0 ? "▲" : "▼"} era ${nf(J.taxa_antes, 2)}% um ano antes`, Math.abs(d) < .1 ? "estavel" : d > 0 ? "pior" : "melhor"]; };
+  const curto = bolsaPer === "ano", rot = curto ? b.dias : Object.keys(B.mensal).sort(), val = curto ? B.diario : B.mensal, mm = m => perIbge(m.replace("-", ""), "M");
+  const pri = new Set(rot.filter((d, k) => k && (curto ? d.slice(5, 7) !== rot[k - 1].slice(5, 7) && d.slice(5, 7) % 3 === 1 : d.endsWith("-01") && d.slice(0, 4) % 4 === 2)));
+  const anual = m => m.endsWith("-01") && m.slice(0, 4) % 4 === 2 ? m.slice(0, 4) : "", mj = Object.keys(P.mensal).sort(), E = X.embi || {}, me = Object.keys(E).sort();
+  const ult = [...new Set(X.notas.map(n => n.agencia))].map(a => X.notas.find(n => n.agencia === a));
+  const grandes = AGENCIAS.map(a => ult.find(n => n.agencia === a)).filter(Boolean), outras = ult.filter(n => !AGENCIAS.includes(n.agencia));
+  const mudancas = X.notas.filter(n => AGENCIAS.includes(n.agencia) && /eleva|rebaix/i.test(n.acao));
+  const porAno = [...new Set(Object.keys(B.mensal).map(m => m.slice(0, 4)))].sort().filter(a => B.mensal[`${a - 1}-12`]).slice(-10).map(a => { const f = B.mensal[`${a}-12`] ?? Object.entries(B.mensal).filter(([m]) => m.startsWith(a)).sort().at(-1)[1]; return { nome: a === b.u.slice(0, 4) ? `${a}, até agora` : a, valor: (f / B.mensal[`${a - 1}-12`] - 1) * 100 }; }).reverse();
+  return [tit, h("p", {}, mercadoResumo()),
+    h("h2", {}, "Bolsa de valores"), h("p", { class: "fraco" }, "O Ibovespa mede o preço das ações mais negociadas do país. Sobe quando os investidores apostam em lucros maiores ou juros menores."),
+    h("div", { class: "grade kpi" }, cart(`Ibovespa em ${diaBr(b.u)}`, nf(b.v, 0), `${seta(b.noDia)}${um(b.noDia)} no dia`, cor(b.noDia)), cart("No ano", um(b.noAno), "desde o fim do ano passado"), cart("Em 12 meses", um(b.em12), "sem descontar a inflação"), cart("Maior nível em um ano", nf(B.diario[b.topo], 0), `em ${diaBr(b.topo)}; hoje está ${nf(Math.abs(b.doTopo), 1)}% abaixo`)),
+    h("p", { class: "fraco peq", style: "margin-top:10px" }, `Dias mais fortes do último ano: maior queda em ${diaBr(b.tombo[0])} (${um(b.tombo[1])}) e maior alta em ${diaBr(b.pulo[0])} (${um(b.pulo[1])}).`),
+    h("div", { class: "filtros" }, seletor("Período", [["ano", "Último ano, dia a dia"], ["longo", `Desde ${rot[0] && Object.keys(B.mensal).sort()[0].slice(0, 4)}, mês a mês`]], bolsaPer, v => { bolsaPer = v; desenhar(false); })),
+    h("div", { class: "grade dois" }, h("section", { class: "cartao" }, h("h3", {}, "Ibovespa, em pontos"), h("p", { class: "fraco peq" }, curto ? "Fechamento de cada dia." : "Fechamento de cada mês."), linhas({ titulo: "Ibovespa", rotulos: rot, rotuloLongo: d => curto ? diaBr(d) : mm(d), tickX: d => pri.has(d) ? curto ? mm(d.slice(0, 7)) : d.slice(0, 4) : "", altura: 300, fmt: v => nf(v, 0), series: [{ nome: "Ibovespa", cor: "var(--s1)", valores: rot.map(d => val[d]) }] })),
+      h("section", { class: "cartao" }, h("h3", {}, "Quanto a Bolsa rendeu em cada ano"), h("p", { class: "fraco peq" }, "Variação do Ibovespa, sem descontar a inflação."), barras({ titulo: "Bolsa por ano", corResto: "var(--s1)", fmt: um, itens: porAno }))),
+    h("h2", {}, "A nota de crédito do Brasil"), h("p", { class: "fraco" }, "Agências dão notas à capacidade do governo de pagar o que deve. Acima de um certo degrau, o país ganha o selo de bom pagador (grau de investimento), que atrai fundos estrangeiros e barateia o crédito."),
+    h("div", { class: "grade kpi" }, grandes.map(n => cart(n.agencia, n.nota, `${selo(n.degraus)}. Avaliação de ${diaBr(n.data)}`, n.degraus > 0 ? "" : "melhor"))),
+    outras.length > 0 && h("p", { class: "fraco peq", style: "margin-top:10px" }, "Outras agências: " + outras.map(n => `${n.agencia} ${n.nota} (${selo(n.degraus)})`).join("; ") + "."),
+    h("h3", { style: "margin-top:18px" }, `Quando as três grandes mudaram a nota, desde ${X.notas.at(-1).data.slice(0, 4)}`),
+    tabela(["Agência", "Data", "Nova nota", "Mudança"], mudancas.map(n => [n.agencia, diaBr(n.data), n.nota, /eleva/i.test(n.acao) ? "subiu" : "caiu"])),
+    h("h2", {}, "Quanto o governo paga para pegar emprestado"), h("p", { class: "fraco" }, "É o termômetro do risco que muda todo dia. Quando quem empresta desconfia das contas públicas ou espera mais inflação, cobra mais juros."),
+    h("div", { class: "grade kpi" }, cart(`Juro fixo, título de ${P.vence}`, ...jur(P)), cart(`Juro acima da inflação, título de ${I.vence}`, ...jur(I))),
+    h("section", { class: "cartao", style: "margin-top:14px" }, h("h3", {}, "Juros dos títulos de cerca de 10 anos"), h("p", { class: "fraco peq" }, `Por cento ao ano, último dia de cada mês, até ${diaBr(P.data)}. Usa sempre o título que vence mais perto de 10 anos.`), linhas({ titulo: "Juros de 10 anos", rotulos: mj, rotuloLongo: mm, tickX: anual, zero: true, altura: 300, fmt: v => valor(v, "%", 2), fmtEixo: v => valor(v, "%", 0), series: [{ nome: "Juro fixo", cor: "var(--s1)", valores: mj.map(m => P.mensal[m] ?? null) }, { nome: "Juro acima da inflação", cor: "var(--s2)", valores: mj.map(m => I.mensal[m] ?? null) }] })),
+    me.length > 0 && h("h2", {}, "O antigo índice de risco-país"), me.length > 0 && h("p", { class: "fraco" }, `O EMBI+, que os jornais chamavam de risco-Brasil, deixou de ser publicado em julho de 2024. O último valor foi ${nf(E[me.at(-1)], 0)} pontos: o Brasil pagava ${nf(E[me.at(-1)] / 100, 1)} pontos percentuais a mais de juros que os Estados Unidos. Fica aqui como história, não como dado de hoje.`),
+    me.length > 0 && h("section", { class: "cartao" }, h("h3", {}, "Risco-Brasil (EMBI+), série encerrada"), h("p", { class: "fraco peq" }, "Em pontos, fim de cada mês, de 2000 a julho de 2024. Quanto maior, mais arriscado o país parecia."), linhas({ titulo: "EMBI+", rotulos: me, rotuloLongo: mm, tickX: anual, zero: true, altura: 260, fmt: v => nf(v, 0), series: [{ nome: "Risco-Brasil", cor: "var(--s1)", valores: me.map(m => E[m]) }] })),
+    h("p", { class: "fraco peq", style: "margin-top:12px" }, "Isto é informação, não recomendação de investimento. Fontes: ", [["B3", "https://www.b3.com.br/pt_br/market-data-e-indices/indices/indices-amplos/indice-ibovespa-ibovespa-estatisticas-historicas.htm"], ["notas de crédito, Tesouro Nacional", "https://www.tesourotransparente.gov.br/consultas/historico-da-classificacao-de-risco-da-divida"], ["taxas do Tesouro Direto", "https://www.tesourotransparente.gov.br/ckan/dataset/taxas-dos-titulos-ofertados-pelo-tesouro-direto"], ["Ipeadata", "http://www.ipeadata.gov.br/"]].flatMap(([n, u], k) => [k ? ", " : "", h("a", { href: u, target: "_blank", rel: "noopener" }, n)]), ".")];
+}
+
 /* ---------- Pobreza e fome ---------- */
 let pobMet = "pobreza", pobSel = "MA";
 const POBREZA = {
@@ -619,12 +672,12 @@ function fontes() {
     h("p", {}, "A nota mede direção, não nível: um país com dívida alta pode ter nota boa se a dívida estiver caindo. O dólar e as importações aparecem sem julgamento, porque subir pode ser bom ou ruim. Valores marcados como corrigidos pela inflação usam o IPCA."),
     p.length ? tabela(["Indicador", "Peso", "Melhora quando", "Estável se variar menos de"], p.map(x => [x.nome, String(x.peso), x.bom > 0 ? "sobe" : x.bom < 0 ? "cai" : "–", x.comp ? nf(x.comp.limiar, 1) + (x.comp.unidade_variacao === "%" ? "%" : " p.p.") : "–"])) : null,
     h("h2", {}, "Limites"), h("p", {}, "O painel é atualizado duas vezes por dia, mas cada indicador só muda quando o órgão divulga: o dólar é diário, a inflação é mensal, o PIB é trimestral e o PIB dos estados sai com cerca de dois anos de atraso."),
-    h("h2", {}, "O que ainda não está aqui"), h("ul", {}, ["Bolsa de valores e risco-país", "Atos do Senado e projetos em discussão nas assembleias dos estados"].map(t => h("li", {}, t))),
+    h("h2", {}, "O que ainda não está aqui"), h("ul", {}, ["Atos do Senado e projetos em discussão nas assembleias dos estados"].map(t => h("li", {}, t))),
     h("h2", {}, "Situação da última coleta"), h("p", { class: "fraco" }, f.length ? `${f.length - ruins.length} de ${f.length} coletas funcionaram. Quando uma fonte falha, o painel mantém o último dado válido.` : "Nenhuma coleta registrada."),
     f.length ? tabela(["Fonte", "Situação", "Detalhe"], [...ruins, ...f.filter(x => x.ok)].map(x => [x.fonte, h("span", { class: "sinal " + (x.ok ? "melhor" : "pior") }, x.ok ? "✓ certa" : "✕ falhou"), x.detalhe.length > 70 ? x.detalhe.slice(0, 70) + "…" : x.detalhe])) : null];
 }
 
-const TELAS = { resumo, ano, futuro, estados, inflacao, emprego, setores, gastos, contas, pobreza, comercio, mundo, indicadores, leis, fontes };
+const TELAS = { resumo, ano, futuro, estados, inflacao, emprego, setores, gastos, contas, pobreza, mercado, comercio, mundo, indicadores, leis, fontes };
 function desenhar(topo = true) {
   const id = TELAS[location.hash.slice(1)] ? location.hash.slice(1) : "resumo", main = document.getElementById("conteudo"), y = scrollY;
   dica.some();
@@ -638,7 +691,7 @@ function desenhar(topo = true) {
 }
 addEventListener("hashchange", () => desenhar());
 (async () => {
-  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "inflacao", "caged", "setores", "gastos", "contas", "pobreza", "mapa"].map(async n => {
+  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "inflacao", "caged", "setores", "gastos", "contas", "pobreza", "mercado", "mapa"].map(async n => {
     try { const r = await fetch(`${n === "mapa" ? "assets" : "data"}/${n}.json`, { cache: "no-cache" }); if (r.ok) D[n] = await r.json(); } catch { /* a tela avisa que falta o dado */ }
   }));
   const g = D.status?.gerado_em;

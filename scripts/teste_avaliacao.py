@@ -3,6 +3,7 @@ import caged
 import contas
 import gastos
 import inflacao
+import mercado
 import pobreza
 import setores
 from avaliacao import comparar, deflacionar, nota, veredito
@@ -99,6 +100,12 @@ class Testes(unittest.TestCase):
         d = [{"variavel": "Pobreza nacional", "resultados": [{"series": [{"localidade": {"id": "1"}, "serie": {"2020": "..", "2021": "38.9"}}]}]}]
         self.assertEqual(pobreza.por_local(d, "pobreza"), {"1": {"2021": 38.9}})
         self.assertRaises(RuntimeError, pobreza.por_local, d, "Gini")
+
+    def test_mercado(self):
+        self.assertEqual([mercado.degraus(n) for n in ("Ba1", "BB", "BBB-", "BB (low)", "BBB", "-")], [1, 2, 0, 3, -1, None])
+        self.assertEqual(mercado.bolsa_b3({"results": [{"day": 5, "rateValue1": None, "rateValue2": "185.000,50"}]}, 2026), {"2026-02-05": 185000.5})
+        t = "<tr><td>01-OUT-24</td><td>Moody&#x27;s</td><td>Ba1</td><td>Ba1</td><td>Elevação da nota</td></tr>"
+        self.assertEqual(mercado.ler_notas(t)[0], {"data": "2024-10-01", "agencia": "Moody's", "nota": "Ba1", "acao": "Elevação da nota", "degraus": 1})
 
     def test_receita(self):
         linha = "2026;Março;AC;1.000,50;;2;0;0;0;0;0;0"
