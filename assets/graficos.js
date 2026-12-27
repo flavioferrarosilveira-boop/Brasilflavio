@@ -121,7 +121,7 @@ function barras(o) {
   const mi = Math.min(0, ...val.map(i => i.valor)), ma = Math.max(0, ...val.map(i => i.valor));
   const desenha = () => {
     const L = Math.max(260, caixa.clientWidth), alt = o.linha || 27, A = val.length * alt + 4;
-    const esq = Math.min(L * .42, Math.max(...val.map(i => i.nome.length)) * 6.9 + 10);
+    const esq = Math.min(L * .52, Math.max(...val.map(i => i.nome.length)) * 6.9 + 10);
     const rot = Math.max(...val.map(i => fmt(i.valor).length)) * 7 + 12;
     const a = esq + (mi < 0 ? rot : 0), b = L - (ma > 0 ? rot : 4), X = v => a + (v - mi) * (b - a) / ((ma - mi) || 1);
     const svg = s("svg", { viewBox: `0 0 ${L} ${A}`, height: A, role: "group", "aria-label": o.titulo });

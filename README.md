@@ -8,6 +8,7 @@ Painel da economia do Brasil e dos estados, atualizado duas vezes por dia (08h17
 | Este ano × ano anterior | Cada indicador contra o mesmo período do ano anterior |
 | Próximos 4 anos | Projeções do mercado (Focus) e do FMI, e o diário desde 27/12/2026 |
 | Estados | Mapa, ranking, estados mais pobres e ficha de cada um |
+| Setores | Agropecuária, indústria e serviços: peso, crescimento, emprego, salário e cada ramo |
 | Comércio exterior | Importação e exportação por país, produto e estado |
 | Brasil no G20 | Posição do Brasil entre os 19 países do G20, com a União Europeia como referência |
 | Indicadores | Histórico de todas as séries |

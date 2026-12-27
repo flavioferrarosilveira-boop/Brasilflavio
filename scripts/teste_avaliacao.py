@@ -1,4 +1,5 @@
 import unittest
+import setores
 from avaliacao import comparar, deflacionar, nota, veredito
 from atos import classificar
 from coletar import ler_receita, somar_comercio
@@ -54,6 +55,13 @@ class Testes(unittest.TestCase):
     def test_comercio_ignora_meses_sem_par(self):
         l = [{"year": a, "monthNumber": m, "state": "Acre", "metricFOB": "1000000"} for a, m in (("2025", "01"), ("2025", "12"), ("2026", "01"))]
         self.assertEqual(somar_comercio(l, "state", 2026, 1), {"Acre": [1, 1]})
+
+    def test_setores_peso_e_contribuicao(self):
+        tris = [f"{a}0{t}" for a in (2025, 2026) for t in (1, 2, 3, 4)]
+        ids = [i for i, _, _ in setores.PIB]
+        valor = {i: dict.fromkeys(tris, 10) for i in ids} | {setores.VALOR_ADICIONADO: dict.fromkeys(tris, 40)}
+        r = setores.montar_pib(valor, {i: dict.fromkeys(tris, 4.0) for i in valor})
+        self.assertEqual((r["periodo"], r["itens"][0]["peso"], r["itens"][0]["contrib"]), ("202604", 25, 1))
 
     def test_receita(self):
         linha = "2026;Março;AC;1.000,50;;2;0;0;0;0;0;0"

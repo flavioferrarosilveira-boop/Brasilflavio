@@ -3,11 +3,13 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from urllib.parse import quote
-import atos, avaliacao
+from threading import Lock
+import atos, avaliacao, setores
 from comum import agora, baixar, baixar_json, gravar, ler, numero
 from config import SGS, IBGE, UFS, IBGE_UF, FOCUS, FMI, BM, PAISES, G20, UE, SECOES
 
 STATUS = []
+VEZ_IBGE = Lock()  # o IBGE recusa pedidos simultâneos
 
 
 def status(fonte, ok, detalhe=""):
@@ -34,12 +36,28 @@ def periodo_iso(p, freq):
 def ibge(tabela, variavel, periodos, local, classe=None, contem=""):
     u = (f"https://servicodados.ibge.gov.br/api/v3/agregados/{tabela}/periodos/{quote(str(periodos))}/variaveis/{variavel}"
          f"?localidades={local}" + (f"&classificacao={classe}" if classe else ""))
-    d = baixar_json(u)
+    with VEZ_IBGE:
+        d = baixar_json(u)
     if not d:
         raise RuntimeError(f"tabela {tabela} sem resultado")
     if contem.lower() not in d[0]["variavel"].lower():
         raise RuntimeError(f"tabela {tabela}: variável inesperada '{d[0]['variavel']}'")
     return {s["localidade"]["id"]: s["serie"] for s in d[0]["resultados"][0]["series"]}
+
+
+def ibge_categorias(tabela, variavel, periodos, classe, categorias, extra, contem):
+    """Uma série nacional por categoria: {id da categoria: {período: número}}."""
+    u = (f"https://servicodados.ibge.gov.br/api/v3/agregados/{tabela}/periodos/{periodos}/variaveis/{variavel}?localidades=N1[all]"
+         f"&classificacao={classe}[{','.join(categorias)}]" + (f"|{extra}" if extra else ""))
+    with VEZ_IBGE:
+        d = baixar_json(u)
+    if not d or contem.lower() not in d[0]["variavel"].lower():
+        raise RuntimeError(f"tabela {tabela}: resposta inesperada")
+    saida = {}
+    for r in d[0]["resultados"]:
+        cat = next(next(iter(c["categoria"])) for c in r["classificacoes"] if c["id"] == str(classe))
+        saida[cat] = {p: numero(v) for p, v in r["series"][0]["serie"].items()}
+    return saida
 
 
 def indicadores():
@@ -335,8 +353,9 @@ def main():
         except Exception as e:
             status(nome, False, str(e))
 
-    with ThreadPoolExecutor(4) as ex:
+    with ThreadPoolExecutor(5) as ex:
         list(ex.map(bloco, (("Estados", lambda: estados(series.get("ipca_mes", {}).get("pontos", []))), ("Banco Central, Boletim Focus", focus), ("Comparação mundial", mundo),
+                            ("IBGE: economia por setor", lambda: setores.coletar(ibge_categorias, status)),
                      ("Atos oficiais", lambda: atos.coletar(status)))))
     gravar("status.json", {"gerado_em": agora().isoformat(timespec="minutes"), "fontes": STATUS})
     falhas = sum(not s["ok"] for s in STATUS)

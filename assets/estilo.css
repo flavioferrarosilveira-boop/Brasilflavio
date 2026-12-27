@@ -16,7 +16,7 @@ a{color:inherit;text-underline-offset:3px}
 #atualizado{font-size:.82rem;text-align:right}
 #abas{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
 #abas::-webkit-scrollbar{display:none}
-#abas a{padding:10px 9px;text-decoration:none;color:var(--tinta2);white-space:nowrap;border-bottom:2px solid transparent;font-size:.94rem}
+#abas a{padding:10px 8px;text-decoration:none;color:var(--tinta2);white-space:nowrap;border-bottom:2px solid transparent;font-size:.9rem}
 #abas a:hover{color:var(--tinta)}
 #abas a[aria-current]{color:var(--tinta);border-color:var(--s1);font-weight:600}
 main{padding-block:28px 48px;outline:none}
@@ -44,6 +44,7 @@ p{margin:0 0 12px;max-width:70ch}
 .kpi .cartao{padding:14px 16px;display:flex;flex-direction:column}
 .kpi .cartao svg{margin-top:auto}
 .sinal{font-size:.85rem;white-space:nowrap}
+.kpi .sinal{white-space:normal}
 .sinal.melhor{color:var(--bomtx)}.sinal.pior{color:var(--ruimtx)}.sinal.estavel,.sinal.neutro{color:var(--tinta2)}
 ul.lista{list-style:none;margin:10px 0 0;padding:0}
 ul.lista li{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid var(--grade)}
@@ -97,5 +98,5 @@ h4{font-size:.9rem;margin:0 0 6px}
 .etiqueta{display:inline-block;border:1px solid var(--eixo);border-radius:5px;padding:0 7px;font-size:.78rem;margin-right:6px;color:var(--tinta2)}
 .vazio{padding:28px 18px;border:1px dashed var(--eixo);border-radius:12px;color:var(--tinta2);margin-top:16px}
 @media(min-width:761px){.grade.kpi{grid-template-columns:repeat(4,1fr)}.grade.kpi.tres{grid-template-columns:repeat(3,1fr)}}
-@media(max-width:760px){.mapalado{grid-template-columns:minmax(0,1fr);gap:16px}.veredito{grid-template-columns:minmax(0,1fr);padding:20px;gap:20px}main{padding-block:20px 40px}.faixa,main{padding-inline:16px}#abas{padding-inline:6px}h1{font-size:1.45rem}}
+@media(max-width:760px){.grade.kpi.tres{grid-template-columns:minmax(0,1fr)}.mapalado{grid-template-columns:minmax(0,1fr);gap:16px}.veredito{grid-template-columns:minmax(0,1fr);padding:20px;gap:20px}main{padding-block:20px 40px}.faixa,main{padding-inline:16px}#abas{padding-inline:6px}h1{font-size:1.45rem}}
 @media print{.topo{position:static}#abas,.filtros{display:none}}

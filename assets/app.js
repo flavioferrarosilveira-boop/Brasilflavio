@@ -1,6 +1,6 @@
 "use strict";
 const D = {}, ABAS = [["resumo", "Visão geral"], ["ano", "Este ano × ano anterior"], ["futuro", "Próximos 4 anos"], ["estados", "Estados"],
-  ["comercio", "Comércio exterior"], ["mundo", "Brasil no G20"], ["indicadores", "Indicadores"], ["leis", "Leis e atos"], ["fontes", "Fontes e método"]];
+  ["setores", "Setores"], ["comercio", "Comércio exterior"], ["mundo", "Brasil no G20"], ["indicadores", "Indicadores"], ["leis", "Leis e atos"], ["fontes", "Fontes e método"]];
 const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const nf = (v, c = 0) => (Math.abs(v) < 0.5 * 10 ** -c ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
 const ESC = { "R$ mi": ["R$ ", 1e6], "US$ mi": ["US$ ", 1e6], "R$ bi": ["R$ ", 1e9], "US$ bi": ["US$ ", 1e9], "vínculos": ["", 1], "habitantes": ["", 1] };
@@ -51,6 +51,8 @@ function resumo() {
       h("span", { class: "num" }, soma ? valorComp(x, x.comp.atual) : valor(p[1], x.unidade, x.casas)),
       h("span", { class: "fraco peq" }, soma ? rotuloPeriodo(x, x.comp.ano) : per(p[0], x.freq)), sinal(x.comp, x.comp?.sinal !== "neutro"), faisca(mensal(x).slice(-13).map(q => q[1])));
   }))];
+  const st = setoresResumo();
+  if (st) out.push(h("h2", {}, "Nos setores"), h("p", {}, st, " ", h("a", { href: "#setores" }, "Ver por setor")));
   const m = mundoResumo();
   if (m) out.push(h("h2", {}, "No mundo"), h("p", {}, m));
   const e = estadosResumo();
@@ -237,6 +239,45 @@ function estados() {
     h("h2", {}, "Todos os estados, lado a lado"), tabela(["Estado", ...col.map(([, x]) => x.nome), "Nota de direção"], us.sort((a, b) => a[1].nome.localeCompare(b[1].nome)).map(([, x]) => [x.nome, ...col.map(([k, q]) => valor(x.m[k]?.[0], q.unidade, q.casas)), x.nota == null ? "–" : String(x.nota)]))];
 }
 
+/* ---------- Setores ---------- */
+let setRamo = "industria";
+const RAMOS = { industria: "Indústria", servicos: "Serviços", comercio: "Comércio", safra: "Safra do campo" };
+function setoresResumo() {
+  const P = D.setores?.pib; if (!P) return null;
+  /* ramos finais: agropecuária mais as divisões de indústria e serviços */
+  const r = P.itens.filter(i => (i.pai || i.nome === "Agropecuária") && i.contrib !== null).sort((a, b) => b.contrib - a.contrib);
+  const f = i => `${i.nome.toLowerCase()} (${valor(i.cresc, "%", 1)})`, cai = r.filter(i => i.cresc < 0).reverse(), zero = r.filter(i => i.cresc === 0);
+  return `Quem mais puxou a economia em um ano: ${nomes(r.slice(0, 3).map(f))}. ` + (cai.length ? `${cai.length > 1 ? "Encolheram" : "Encolheu"}: ${nomes(cai.map(f))}. ` : "Nenhum setor encolheu. ") + (zero.length ? `Parados: ${nomes(zero.map(i => i.nome.toLowerCase()))}.` : "");
+}
+function setores() {
+  const X = D.setores, tit = h("h1", {}, "A economia por setor");
+  if (!X) return [tit, vazio()];
+  const P = X.pib, g = P.itens.filter(i => !i.pai), quando = perIbge(P.periodo, "T"), pc = v => valor(v, "%", 1);
+  const ritmo = i => { const d = i.cresc - i.cresc_ant; return Math.abs(d) < .2 ? ["estavel", "● mesmo ritmo"] : d > 0 ? ["melhor", "▲ acelerou"] : ["pior", "▼ desacelerou"]; };
+  const cores = ["var(--s3)", "var(--s2)", "var(--s1)"], tris = Object.keys(g[0].serie), E = X.emprego, dp = p => (p[0] / p[1] - 1) * 100, sg = v => (v > 0 ? "+" : v < 0 ? "−" : "") + nf(Math.abs(v), 1) + "%";
+  const linha = (i, sub) => { const [c, t] = ritmo(i); return h("tr", {}, h("td", { style: sub ? "padding-left:18px" : "font-weight:600" }, i.nome), h("td", {}, valor(i.valor, "R$ mi")), h("td", {}, pc(i.peso)), h("td", {}, pc(i.cresc)), h("td", {}, pc(i.cresc_ant)), h("td", {}, h("span", { class: "sinal " + c }, t)), h("td", {}, (i.contrib > 0 ? "+" : i.contrib < 0 ? "−" : "") + nf(Math.abs(i.contrib), 2) + " p.p.")); };
+  let ramo;
+  if (setRamo === "safra") {
+    const s = X.safra, ton = v => nf(v / 1e6, 1) + " mi t";
+    ramo = [h("p", { class: "fraco peq" }, `Estimativa do IBGE em ${perIbge(s.periodo, "M")} para a safra de ${s.periodo.slice(0, 4)}, contra a estimativa do mesmo mês do ano anterior.`),
+      tabela(["Produto", "Safra atual", "Safra anterior", "Mudança"], s.itens.map(i => [i.nome, ton(i.ton[0]), i.ton[1] ? ton(i.ton[1]) : "–", i.ton[1] ? h("span", { class: "sinal " + (Math.abs(dp(i.ton)) < 1 ? "estavel" : dp(i.ton) > 0 ? "melhor" : "pior") }, sg(dp(i.ton))) : "–"]))];
+  } else {
+    const r = X[setRamo], it = [...r.itens].sort((a, b) => b.valor - a.valor), n = it.filter(i => i.valor > 0).length;
+    ramo = [h("p", { class: "fraco peq" }, `${{ industria: "Produção", servicos: "Volume de serviços", comercio: "Volume de vendas" }[setRamo]}, ${perIbge(r.periodo, "Y")} contra os mesmos meses do ano anterior. ${n} de ${it.length} ramos cresceram. Em azul, quem cresceu.`),
+      barras({ titulo: RAMOS[setRamo], fmt: pc, itens: it.map(i => ({ nome: i.nome, valor: i.valor, destaque: i.valor > 0 })) })];
+  }
+  return [tit, h("p", {}, setoresResumo()),
+    h("div", { class: "grade kpi tres" }, g.map(i => { const [c, t] = ritmo(i); return h("section", { class: "cartao" }, h("h3", {}, i.nome), h("span", { class: "num" }, `${i.cresc > 0 ? "+" : ""}${pc(i.cresc)}`), h("span", { class: "sinal " + c }, `${t}: era ${pc(i.cresc_ant)}`), h("span", { class: "fraco peq" }, `${pc(i.peso)} da economia, ${valor(i.valor, "R$ mi")} em um ano`)); })),
+    h("section", { class: "cartao", style: "margin-top:16px" }, h("h3", {}, "Crescimento dos três grandes setores"), h("p", { class: "fraco peq" }, `Crescimento real em quatro trimestres, até o ${quando}.`),
+      linhas({ titulo: "Crescimento por setor", rotulos: tris, rotuloLongo: p => perIbge(p, "T"), tickX: p => p.endsWith("01") ? p.slice(0, 4) : "", zero: true, fmt: pc, altura: 250, series: g.map((i, k) => ({ nome: i.nome, cor: cores[k], valores: tris.map(t => i.serie[t] ?? null) })) })),
+    h("h2", {}, "Raio-x de cada setor"), h("p", { class: "fraco" }, `Quatro trimestres até o ${quando}. A contribuição mostra quanto cada setor somou ao crescimento: um setor pequeno que cresce muito pode puxar mais que um grande parado.`),
+    h("div", { class: "rolar" }, h("table", {}, h("thead", {}, h("tr", {}, ["Setor", "Valor em um ano", "Peso", "Cresceu", "Um ano antes", "Ritmo", "Contribuição"].map(t => h("th", { scope: "col" }, t)))), h("tbody", {}, g.map(i => [linha(i), ...P.itens.filter(f => f.pai === i.nome).map(f => linha(f, true))]).flat()))),
+    h("h2", {}, "Dentro de cada ramo"), h("div", { class: "filtros" }, seletor("Ramo", Object.entries(RAMOS), setRamo, v => { setRamo = v; desenhar(false); })), h("section", { class: "cartao" }, h("h3", {}, RAMOS[setRamo]), ramo),
+    h("h2", {}, "Emprego e salário por setor"), h("p", { class: "fraco" }, `${perIbge(E.periodo, "T")} contra o mesmo trimestre do ano anterior. Inclui trabalho com e sem carteira; o salário já desconta a inflação.`),
+    tabela(["Setor", "Trabalhadores", "Em um ano", "Salário médio", "Em um ano"], [...E.itens].sort((a, b) => b.pessoas[0] - a.pessoas[0]).map(i => [i.nome, nf(i.pessoas[0] / 1000, 1) + " mi", ...[i.pessoas, i.renda].flatMap((p, k) => { const v = dp(p), el = h("span", { class: "sinal " + (Math.abs(v) < 1 ? "estavel" : v > 0 ? "melhor" : "pior") }, sg(v)); return k ? [valor(p[0], "R$", 0), el] : [el]; })])),
+    h("p", { class: "fraco peq", style: "margin-top:12px" }, "Fonte: IBGE, tabelas ", [1846, 5932, 8888, 8688, 8883, 6588, 5434, 5442].flatMap((t, k) => [k ? ", " : "", h("a", { href: `https://sidra.ibge.gov.br/tabela/${t}`, target: "_blank", rel: "noopener" }, String(t))]), ".")];
+}
+
 /* ---------- Comércio exterior ---------- */
 let comFluxo = "import";
 function comercio() {
@@ -354,11 +395,12 @@ function fontes() {
     h("p", {}, "A nota mede direção, não nível: um país com dívida alta pode ter nota boa se a dívida estiver caindo. O dólar e as importações aparecem sem julgamento, porque subir pode ser bom ou ruim. Valores marcados como corrigidos pela inflação usam o IPCA."),
     p.length ? tabela(["Indicador", "Peso", "Melhora quando", "Estável se variar menos de"], p.map(x => [x.nome, String(x.peso), x.bom > 0 ? "sobe" : x.bom < 0 ? "cai" : "–", x.comp ? nf(x.comp.limiar, 1) + (x.comp.unidade_variacao === "%" ? "%" : " p.p.") : "–"])) : null,
     h("h2", {}, "Limites"), h("p", {}, "O painel é atualizado duas vezes por dia, mas cada indicador só muda quando o órgão divulga: o dólar é diário, a inflação é mensal, o PIB é trimestral e o PIB dos estados sai com cerca de dois anos de atraso."),
+    h("h2", {}, "O que ainda não está aqui"), h("ul", {}, ["Gasto do governo por área, como saúde, educação, Previdência e juros", "Contas, dívida e ICMS de cada estado", "Inflação por grupo, como alimentos, energia e transporte", "Pobreza e fome", "Contratações e demissões com carteira por setor e por estado", "Bolsa de valores e risco-país", "Atos do Senado e projetos em discussão nas assembleias dos estados"].map(t => h("li", {}, t))),
     h("h2", {}, "Situação da última coleta"), h("p", { class: "fraco" }, f.length ? `${f.length - ruins.length} de ${f.length} coletas funcionaram. Quando uma fonte falha, o painel mantém o último dado válido.` : "Nenhuma coleta registrada."),
     f.length ? tabela(["Fonte", "Situação", "Detalhe"], [...ruins, ...f.filter(x => x.ok)].map(x => [x.fonte, h("span", { class: "sinal " + (x.ok ? "melhor" : "pior") }, x.ok ? "✓ certa" : "✕ falhou"), x.detalhe.length > 70 ? x.detalhe.slice(0, 70) + "…" : x.detalhe])) : null];
 }
 
-const TELAS = { resumo, ano, futuro, estados, comercio, mundo, indicadores, leis, fontes };
+const TELAS = { resumo, ano, futuro, estados, setores, comercio, mundo, indicadores, leis, fontes };
 function desenhar(topo = true) {
   const id = TELAS[location.hash.slice(1)] ? location.hash.slice(1) : "resumo", main = document.getElementById("conteudo"), y = scrollY;
   dica.some();
@@ -371,7 +413,7 @@ function desenhar(topo = true) {
 }
 addEventListener("hashchange", () => desenhar());
 (async () => {
-  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "mapa"].map(async n => {
+  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "setores", "mapa"].map(async n => {
     try { const r = await fetch(`${n === "mapa" ? "assets" : "data"}/${n}.json`, { cache: "no-cache" }); if (r.ok) D[n] = await r.json(); } catch { /* a tela avisa que falta o dado */ }
   }));
   const g = D.status?.gerado_em;
