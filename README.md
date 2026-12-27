@@ -7,6 +7,7 @@ Painel da economia do Brasil e dos estados, atualizado duas vezes por dia (08h17
 | Visão geral | Se o país está avançando, com o que melhorou e o que piorou |
 | Este ano × ano anterior | Cada indicador contra o mesmo período do ano anterior |
 | Próximos 4 anos | Projeções do mercado (Focus) e do FMI, e o diário desde 27/12/2026 |
+| Gasto do governo | Para onde vai o dinheiro federal: saúde, educação, Previdência, juros e demais áreas |
 | Estados | Mapa, ranking, estados mais pobres e ficha de cada um |
 | Setores | Agropecuária, indústria e serviços: peso, crescimento, emprego, salário e cada ramo |
 | Comércio exterior | Importação e exportação por país, produto e estado |
@@ -19,7 +20,7 @@ Painel da economia do Brasil e dos estados, atualizado duas vezes por dia (08h17
 
 `.github/workflows/atualizar.yml` roda `scripts/coletar.py`, grava os arquivos em `data/` e publica no GitHub Pages. Se uma fonte falhar, o último dado válido é mantido.
 
-Fontes: Banco Central (SGS e Focus), IBGE, Receita Federal, MDIC (Comex Stat), Diário Oficial da União, Câmara dos Deputados, FMI e Banco Mundial.
+Fontes: Banco Central (SGS e Focus), IBGE, Receita Federal, Tesouro Nacional (Siconfi), MDIC (Comex Stat), Diário Oficial da União, Câmara dos Deputados, FMI e Banco Mundial.
 
 Para incluir um indicador, acrescente uma linha em `scripts/config.py`.
 

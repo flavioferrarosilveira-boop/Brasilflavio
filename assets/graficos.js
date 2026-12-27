@@ -120,18 +120,19 @@ function barras(o) {
   if (!val.length) return h("p", { class: "fraco" }, "Sem dados para este gráfico.");
   const mi = Math.min(0, ...val.map(i => i.valor)), ma = Math.max(0, ...val.map(i => i.valor));
   const desenha = () => {
-    const L = Math.max(260, caixa.clientWidth), alt = o.linha || 27, A = val.length * alt + 4;
-    const esq = Math.min(L * .52, Math.max(...val.map(i => i.nome.length)) * 6.9 + 10);
+    /* nome comprido demais para a tela: vai em cima da barra, não ao lado */
+    const L = Math.max(260, caixa.clientWidth), larguraNome = Math.max(...val.map(i => i.nome.length)) * 6.9 + 10, cima = larguraNome > L * .52;
+    const topo = cima ? 17 : 0, alt = (o.linha || 27) + topo, A = val.length * alt + 4, esq = cima ? 0 : larguraNome;
     const rot = Math.max(...val.map(i => fmt(i.valor).length)) * 7 + 12;
     const a = esq + (mi < 0 ? rot : 0), b = L - (ma > 0 ? rot : 4), X = v => a + (v - mi) * (b - a) / ((ma - mi) || 1);
     const svg = s("svg", { viewBox: `0 0 ${L} ${A}`, height: A, role: "group", "aria-label": o.titulo });
     val.forEach((it, i) => {
-      const y = i * alt + 4, e = Math.min(16, alt - 8), neg = it.valor < 0, x = X(it.valor), z = X(0), w = Math.max(1, Math.abs(x - z)), r = Math.min(4, w);
+      const y = i * alt + 4 + topo, e = Math.min(16, alt - topo - 8), neg = it.valor < 0, x = X(it.valor), z = X(0), w = Math.max(1, Math.abs(x - z)), r = Math.min(4, w);
       const cor = it.destaque ? "var(--s1)" : o.corResto || "var(--mudo)";
       const d = neg ? `M${z} ${y}H${z - w + r}q${-r} 0 ${-r} ${r}v${e - 2 * r}q0 ${r} ${r} ${r}H${z}z` : `M${z} ${y}H${z + w - r}q${r} 0 ${r} ${r}v${e - 2 * r}q0 ${r} ${-r} ${r}H${z}z`;
       const g = s("g", { tabindex: 0, role: "img", "aria-label": `${it.nome}: ${fmt(it.valor)}${it.extra ? ", " + it.extra : ""}` });
-      g.append(s("rect", { x: 0, y: y - 4, width: L, height: alt, fill: "transparent" }), s("path", { d, fill: cor }),
-        s("text", { x: 0, y: y + e / 2 + 4, class: it.destaque ? "forte" : "" }, it.nome),
+      g.append(s("rect", { x: 0, y: y - 4 - topo, width: L, height: alt, fill: "transparent" }), s("path", { d, fill: cor }),
+        s("text", { x: 0, y: cima ? y - 5 : y + e / 2 + 4, class: it.destaque ? "forte" : "" }, it.nome),
         s("text", { x: neg ? z - w - 5 : z + w + 5, y: y + e / 2 + 4, "text-anchor": neg ? "end" : "start", class: it.destaque ? "forte" : "" }, fmt(it.valor)));
       const mostra = ev => { const q = g.getBoundingClientRect(); dica.mostra(ev.clientX || q.left + 80, ev.clientY || q.top, it.nome, [{ valor: fmt(it.valor) }, ...(it.extra ? [{ valor: "", nome: it.extra }] : [])]); };
       g.addEventListener("pointermove", mostra); g.addEventListener("focus", mostra);

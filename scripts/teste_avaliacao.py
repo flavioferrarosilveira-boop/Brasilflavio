@@ -1,4 +1,5 @@
 import unittest
+import gastos
 import setores
 from avaliacao import comparar, deflacionar, nota, veredito
 from atos import classificar
@@ -62,6 +63,15 @@ class Testes(unittest.TestCase):
         valor = {i: dict.fromkeys(tris, 10) for i in ids} | {setores.VALOR_ADICIONADO: dict.fromkeys(tris, 40)}
         r = setores.montar_pib(valor, {i: dict.fromkeys(tris, 4.0) for i in valor})
         self.assertEqual((r["periodo"], r["itens"][0]["peso"], r["itens"][0]["contrib"]), ("202604", 25, 1))
+
+    def test_gasto_separa_divida_de_repasses(self):
+        r = "Total das Despesas Exceto Intra-Orçamentárias"
+        linhas = [("DESPESAS (EXCETO INTRA-ORÇAMENTÁRIAS) (I)", 100), ("Saúde", 40), ("FU10 - Administração Geral", 40), ("Encargos Especiais", 60),
+                  ("Serviço da Dívida Interna", 35), ("Serviço da Dívida Externa", 5), ("Transferências", 20)]
+        itens = [{"conta": c, "valor": v, "coluna": gastos.PAGO + " (d)", "rotulo": r} for c, v in linhas]
+        a, det, total = gastos.por_area(itens, gastos.PAGO)
+        self.assertEqual(a, {"Saúde": 40, "Dívida: juros e amortização": 40, "Repasses a estados e municípios": 20})
+        self.assertEqual((det["Saúde"], total), ({"Administração": 40}, 100))
 
     def test_receita(self):
         linha = "2026;Março;AC;1.000,50;;2;0;0;0;0;0;0"

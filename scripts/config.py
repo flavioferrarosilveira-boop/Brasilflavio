@@ -20,6 +20,7 @@ SGS = {
     "emprego_formal": s(28763, "Emprego e renda", "Empregos com carteira", "vínculos", "nivel", 1, 1, "Estoque de empregos formais (Novo Caged).", 0, limiar=0.5),
     "primario": s(5793, "Contas públicas", "Resultado primário em 12 meses", "% do PIB", "taxa", 1, 2, "Receitas menos despesas, sem juros. Negativo é déficit.", 2, fator=-1, zero=True),
     "nominal": s(5727, "Contas públicas", "Resultado nominal em 12 meses", "% do PIB", "taxa", 1, 1, "Resultado com os juros da dívida. Negativo é déficit.", 2, fator=-1, zero=True),
+    "juros_divida": s(5760, "Contas públicas", "Juros da dívida em 12 meses", "% do PIB", "taxa", -1, 0, "Quanto o setor público gasta só com juros. Não entra na nota porque já está no resultado nominal.", 2),
     "divida_bruta": s(13762, "Contas públicas", "Dívida bruta do governo", "% do PIB", "taxa", -1, 2, "Quanto o governo deve em relação ao tamanho da economia.", 1, limiar=0.5),
     "exportacoes": s(22708, "Setor externo", "Exportações", "US$ mi", "soma", 1, 1, "Vendas de bens ao exterior.", 0),
     "importacoes": s(22709, "Setor externo", "Importações", "US$ mi", "soma", 0, 0, "Compras de bens do exterior. Alta pode ser indústria comprando máquinas ou produto nacional perdendo espaço.", 0),

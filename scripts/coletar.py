@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from urllib.parse import quote
 from threading import Lock
-import atos, avaliacao, setores
+import atos, avaliacao, gastos, setores
 from comum import agora, baixar, baixar_json, gravar, ler, numero
 from config import SGS, IBGE, UFS, IBGE_UF, FOCUS, FMI, BM, PAISES, G20, UE, SECOES
 
@@ -355,6 +355,7 @@ def main():
 
     with ThreadPoolExecutor(5) as ex:
         list(ex.map(bloco, (("Estados", lambda: estados(series.get("ipca_mes", {}).get("pontos", []))), ("Banco Central, Boletim Focus", focus), ("Comparação mundial", mundo),
+                            ("Tesouro Nacional: gasto federal por área", lambda: gastos.coletar(series.get("ipca_mes", {}).get("pontos", []), status)),
                             ("IBGE: economia por setor", lambda: setores.coletar(ibge_categorias, status)),
                      ("Atos oficiais", lambda: atos.coletar(status)))))
     gravar("status.json", {"gerado_em": agora().isoformat(timespec="minutes"), "fontes": STATUS})
