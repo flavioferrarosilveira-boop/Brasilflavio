@@ -1,5 +1,5 @@
 "use strict";
-const D = {}, ABAS = [["resumo", "Visão geral"], ["setores", "Setores"], ["gastos", "Gasto do governo"], ["contas", "Contas dos estados"], ["ano", "Este ano × ano anterior"], ["futuro", "Próximos 4 anos"], ["estados", "Estados"],
+const D = {}, ABAS = [["resumo", "Visão geral"], ["inflacao", "Inflação"], ["setores", "Setores"], ["gastos", "Gasto do governo"], ["contas", "Contas dos estados"], ["ano", "Este ano × ano anterior"], ["futuro", "Próximos 4 anos"], ["estados", "Estados"],
   ["comercio", "Comércio exterior"], ["mundo", "Brasil no G20"], ["indicadores", "Indicadores"], ["leis", "Leis e atos"], ["fontes", "Fontes e método"]];
 const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const nf = (v, c = 0) => (Math.abs(v) < 0.5 * 10 ** -c ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
@@ -27,7 +27,7 @@ const S = () => D.indicadores?.series || {};
 const nomes = (a) => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " e " + a.at(-1);
 const seletor = (rot, ops, atual, muda) => h("label", {}, rot, h("select", { onchange: e => muda(e.target.value) }, ops.map(([v, t]) => h("option", { value: v, selected: v === atual }, t))));
 
-const SOBRE = { setores: "Agropecuária, indústria e serviços", gastos: "Saúde, educação, Previdência e juros", contas: "Dívida, salários, ICMS e investimento", ano: "O que mudou em um ano", futuro: "Projeções até 2030", estados: "Mapa, ricos e pobres", comercio: "Importação e exportação", mundo: "Posição entre os países", indicadores: "Todos os gráficos", leis: "Diário Oficial e Congresso", fontes: "De onde vêm os números" };
+const SOBRE = { inflacao: "Alimentos, luz, gasolina e cada produto", setores: "Agropecuária, indústria e serviços", gastos: "Saúde, educação, Previdência e juros", contas: "Dívida, salários, ICMS e investimento", ano: "O que mudou em um ano", futuro: "Projeções até 2030", estados: "Mapa, ricos e pobres", comercio: "Importação e exportação", mundo: "Posição entre os países", indicadores: "Todos os gráficos", leis: "Diário Oficial e Congresso", fontes: "De onde vêm os números" };
 
 /* ---------- Visão geral ---------- */
 function resumo() {
@@ -54,6 +54,8 @@ function resumo() {
       h("span", { class: "num" }, soma ? valorComp(x, x.comp.atual) : valor(p[1], x.unidade, x.casas)),
       h("span", { class: "fraco peq" }, soma ? rotuloPeriodo(x, x.comp.ano) : per(p[0], x.freq)), sinal(x.comp, x.comp?.sinal !== "neutro"), faisca(mensal(x).slice(-13).map(q => q[1])));
   }))];
+  const ir = inflacaoResumo();
+  if (ir) out.push(h("h2", {}, "Na inflação"), h("p", {}, ir, " ", h("a", { href: "#inflacao" }, "Ver a inflação por grupo e produto")));
   const st = setoresResumo();
   if (st) out.push(h("h2", {}, "Nos setores"), h("p", {}, st), h("div", { class: "grade kpi tres" }, D.setores.pib.itens.filter(i => !i.pai).map(cartaoSetor)), h("p", { style: "margin-top:12px" }, h("a", { href: "#setores" }, "Ver todos os setores")));
   const gs = gastosResumo();
@@ -244,6 +246,42 @@ function estados() {
         return h("li", {}, h("span", {}, x.nome, h("br"), h("span", { class: "fraco peq" }, x.regiao)), h("span", {}, valor(x.m.renda_pc[0], "R$", 0), h("br"), h("span", { class: "sinal " + (v > 1 ? "melhor" : v < -1 ? "pior" : "estavel") }, v === null ? "" : (v > 1 ? "▲ " : v < -1 ? "▼ " : "") + txVar(E.metricas.renda_pc, v) + " em um ano")));
       }))) : null),
     h("h2", {}, "Todos os estados, lado a lado"), tabela(["Estado", ...col.map(([, x]) => x.nome), "Nota de direção"], us.sort((a, b) => a[1].nome.localeCompare(b[1].nome)).map(([, x]) => [x.nome, ...col.map(([k, q]) => valor(x.m[k]?.[0], q.unidade, q.casas)), x.nota == null ? "–" : String(x.nota)]))];
+}
+
+/* ---------- Inflação ---------- */
+let infGrupo = "Alimentação e bebidas", infBusca = "";
+const DIA = ["Arroz", "Feijão - carioca (rajado)", "Café moído", "Leite longa vida", "Ovo de galinha", "Frango em pedaços", "Contrafilé", "Pão francês", "Óleo de soja", "Tomate", "Gasolina", "Etanol", "Ônibus urbano", "Energia elétrica residencial", "Gás de botijão", "Aluguel residencial", "Taxa de água e esgoto", "Plano de saúde", "Acesso à internet", "Ensino fundamental"];
+const pctS = (v, c = 1) => v == null ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + nf(Math.abs(v), c) + "%";
+function inflacaoResumo() {
+  const I = D.inflacao; if (!I) return null;
+  const [a, b] = I.grupos, g = I.geral;
+  return `Os preços subiram ${valor(g.ano, "%", 2)} em 12 meses: o que custava R$ 100 agora custa R$ ${nf(100 + g.ano, 2)}. Quem mais pesou foi ${a.nome.toLowerCase()} (${pctS(a.ano)}), responsável por ${nf(a.contrib / g.ano * 100, 0)}% da alta, seguido de ${b.nome.toLowerCase()} (${pctS(b.ano)}).`;
+}
+function inflacao() {
+  const I = D.inflacao, tit = h("h1", {}, "O que está pesando no bolso");
+  if (!I) return [tit, vazio()];
+  const g = I.geral, quando = perIbge(I.periodo, "M"), G = I.grupos, sel = G.find(x => x.nome === infGrupo) || G[0], meses = Object.keys(g.serie);
+  const cor = v => v > g.ano ? "pior" : v < 0 ? "melhor" : "estavel", nota = v => h("span", { class: "sinal " + cor(v) }, (v > 0 ? "▲ " : v < 0 ? "▼ " : "") + pctS(v));
+  /* produtos com peso mínimo no orçamento, para a lista não ser tomada por itens que quase ninguém compra */
+  const P = I.produtos.filter(x => x[4] >= .03).sort((a, b) => b[3] - a[3]), dia = DIA.map(n => I.produtos.find(x => x[0] === n)).filter(Boolean).sort((a, b) => b[3] - a[3]);
+  const lim = x => x[0].replace(" - carioca (rajado)", " carioca").replace(" residencial", "").replace("Taxa de água", "Água"), lista = l => h("ul", { class: "lista" }, l.map(x => h("li", {}, h("span", {}, lim(x), h("br"), h("span", { class: "fraco peq" }, x[1])), nota(x[3]))));
+  const achados = h("div"), semAcento = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const procura = () => { const q = semAcento(infBusca.trim()); if (q.length < 2) return achados.replaceChildren(h("p", { class: "fraco peq" }, `${I.produtos.length} produtos e serviços. Digite pelo menos duas letras.`));
+    const r = I.produtos.filter(x => semAcento(x[0]).includes(q)); achados.replaceChildren(r.length ? tabela(["Produto", "No mês", "Em 12 meses"], r.slice(0, 40).map(x => [x[0], pctS(x[2]), nota(x[3])])) : h("p", { class: "fraco" }, "Nenhum produto com esse nome na lista do IBGE.")); };
+  procura();
+  const casa = I.casa;
+  return [tit, h("p", {}, inflacaoResumo()),
+    h("div", { class: "grade kpi" }, [["Inflação em 12 meses", valor(g.ano, "%", 2), `era ${valor(g.ano_ant, "%", 2)} um ano antes`], ["Inflação do mês", valor(g.mes, "%", 2), quando], ["Comida para casa", pctS(casa), casa > g.ano ? "subiu mais que a média" : "subiu menos que a média"], ["Meta do governo", "3%", g.ano > 4.5 ? "passou do teto de 4,5%" : g.ano < 1.5 ? "abaixo do piso de 1,5%" : "dentro da margem de 1,5% a 4,5%"]].map(([a, b, c]) => h("div", { class: "cartao" }, h("span", { class: "fraco peq" }, a), h("span", { class: "num" }, b), h("span", { class: "fraco peq" }, c)))),
+    h("div", { class: "grade dois" }, h("section", { class: "cartao" }, h("h3", {}, "Quanto cada grupo subiu"), h("p", { class: "fraco peq" }, `12 meses até ${quando}. Em azul, quem subiu mais que a média de ${valor(g.ano, "%", 2)}.`), barras({ titulo: "Alta por grupo", fmt: v => valor(v, "%", 1), itens: [...G].sort((a, b) => b.ano - a.ano).map(x => ({ nome: x.nome, valor: x.ano, destaque: x.ano > g.ano, extra: `no mês ${pctS(x.mes, 2)}` })) })),
+      h("section", { class: "cartao" }, h("h3", {}, "Quanto cada grupo pesou"), h("p", { class: "fraco peq" }, `Parte de cada grupo nos ${valor(g.ano, "%", 2)}, em pontos percentuais. Junta a alta com o tamanho do gasto no orçamento das famílias.`), barras({ titulo: "Peso na inflação", fmt: v => nf(v, 2), corResto: "var(--s1)", itens: G.map(x => ({ nome: x.nome, valor: x.contrib, extra: `${nf(x.peso, 0)}% do orçamento das famílias` })) }))),
+    h("h2", {}, "Preços do dia a dia"), h("p", { class: "fraco" }, "Mudança em 12 meses. Em vermelho, o que subiu mais que a inflação; em verde, o que ficou mais barato."),
+    h("section", { class: "cartao" }, h("div", { class: "grade dois", style: "margin:0" }, lista(dia.slice(0, Math.ceil(dia.length / 2))), lista(dia.slice(Math.ceil(dia.length / 2))))),
+    h("div", { class: "grade dois" }, h("section", { class: "cartao" }, h("h3", {}, "O que mais subiu"), lista(P.slice(0, 10))), h("section", { class: "cartao" }, h("h3", {}, "O que mais caiu"), lista(P.filter(x => x[3] < 0).slice(-10).reverse()))),
+    h("h2", {}, "Procure um produto"), h("section", { class: "cartao" }, h("input", { type: "search", placeholder: "Exemplo: café, gasolina, aluguel", "aria-label": "Procurar produto", value: infBusca, style: "width:100%;margin-bottom:12px", oninput: e => { infBusca = e.target.value; procura(); } }), achados),
+    h("h2", {}, "Nos últimos três anos"), h("div", { class: "filtros" }, seletor("Grupo", G.map(x => [x.nome, x.nome]), sel.nome, v => { infGrupo = v; desenhar(false); })),
+    h("section", { class: "cartao" }, h("h3", {}, `${sel.nome} e inflação geral`), h("p", { class: "fraco peq" }, "Alta acumulada em 12 meses."), linhas({ titulo: sel.nome, rotulos: meses, rotuloLongo: p => perIbge(p, "M"), tickX: p => p.endsWith("01") ? p.slice(0, 4) : "", zero: true, fmt: v => valor(v, "%", 1), altura: 240, series: [{ nome: sel.nome, cor: "var(--s2)", valores: meses.map(p => sel.serie[p]) }, { nome: "Inflação geral", cor: "var(--s1)", valores: meses.map(p => g.serie[p]) }] })),
+    h("h2", {}, "Onde os preços sobem mais"), h("section", { class: "cartao" }, h("p", { class: "fraco peq" }, `Inflação em 12 meses nas ${I.regioes.length} regiões pesquisadas pelo IBGE. Em azul, acima da média do país.`), barras({ titulo: "Inflação por região", fmt: v => valor(v, "%", 2), itens: I.regioes.map(([n, v, c]) => ({ nome: n, valor: v, destaque: v > g.ano, extra: c == null ? "" : `comida para casa ${pctS(c)}` })) })),
+    h("p", { class: "fraco peq", style: "margin-top:12px" }, "O IPCA mede os preços para famílias com renda de 1 a 40 salários mínimos. Fonte: ", h("a", { href: "https://sidra.ibge.gov.br/tabela/7060", target: "_blank", rel: "noopener" }, "IBGE, tabela 7060"), ". As listas de maiores altas e quedas deixam de fora itens com menos de 0,03% do orçamento.")];
 }
 
 /* ---------- Setores ---------- */
@@ -484,12 +522,12 @@ function fontes() {
     h("p", {}, "A nota mede direção, não nível: um país com dívida alta pode ter nota boa se a dívida estiver caindo. O dólar e as importações aparecem sem julgamento, porque subir pode ser bom ou ruim. Valores marcados como corrigidos pela inflação usam o IPCA."),
     p.length ? tabela(["Indicador", "Peso", "Melhora quando", "Estável se variar menos de"], p.map(x => [x.nome, String(x.peso), x.bom > 0 ? "sobe" : x.bom < 0 ? "cai" : "–", x.comp ? nf(x.comp.limiar, 1) + (x.comp.unidade_variacao === "%" ? "%" : " p.p.") : "–"])) : null,
     h("h2", {}, "Limites"), h("p", {}, "O painel é atualizado duas vezes por dia, mas cada indicador só muda quando o órgão divulga: o dólar é diário, a inflação é mensal, o PIB é trimestral e o PIB dos estados sai com cerca de dois anos de atraso."),
-    h("h2", {}, "O que ainda não está aqui"), h("ul", {}, ["Inflação por grupo, como alimentos, energia e transporte", "Pobreza e fome", "Contratações e demissões com carteira por setor e por estado", "Bolsa de valores e risco-país", "Atos do Senado e projetos em discussão nas assembleias dos estados"].map(t => h("li", {}, t))),
+    h("h2", {}, "O que ainda não está aqui"), h("ul", {}, ["Pobreza e fome", "Contratações e demissões com carteira por setor e por estado", "Bolsa de valores e risco-país", "Atos do Senado e projetos em discussão nas assembleias dos estados"].map(t => h("li", {}, t))),
     h("h2", {}, "Situação da última coleta"), h("p", { class: "fraco" }, f.length ? `${f.length - ruins.length} de ${f.length} coletas funcionaram. Quando uma fonte falha, o painel mantém o último dado válido.` : "Nenhuma coleta registrada."),
     f.length ? tabela(["Fonte", "Situação", "Detalhe"], [...ruins, ...f.filter(x => x.ok)].map(x => [x.fonte, h("span", { class: "sinal " + (x.ok ? "melhor" : "pior") }, x.ok ? "✓ certa" : "✕ falhou"), x.detalhe.length > 70 ? x.detalhe.slice(0, 70) + "…" : x.detalhe])) : null];
 }
 
-const TELAS = { resumo, ano, futuro, estados, setores, gastos, contas, comercio, mundo, indicadores, leis, fontes };
+const TELAS = { resumo, ano, futuro, estados, inflacao, setores, gastos, contas, comercio, mundo, indicadores, leis, fontes };
 function desenhar(topo = true) {
   const id = TELAS[location.hash.slice(1)] ? location.hash.slice(1) : "resumo", main = document.getElementById("conteudo"), y = scrollY;
   dica.some();
@@ -503,7 +541,7 @@ function desenhar(topo = true) {
 }
 addEventListener("hashchange", () => desenhar());
 (async () => {
-  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "setores", "gastos", "contas", "mapa"].map(async n => {
+  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "inflacao", "setores", "gastos", "contas", "mapa"].map(async n => {
     try { const r = await fetch(`${n === "mapa" ? "assets" : "data"}/${n}.json`, { cache: "no-cache" }); if (r.ok) D[n] = await r.json(); } catch { /* a tela avisa que falta o dado */ }
   }));
   const g = D.status?.gerado_em;

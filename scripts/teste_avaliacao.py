@@ -1,6 +1,7 @@
 import unittest
 import contas
 import gastos
+import inflacao
 import setores
 from avaliacao import comparar, deflacionar, nota, veredito
 from atos import classificar
@@ -80,6 +81,11 @@ class Testes(unittest.TestCase):
         self.assertEqual(contas.limites(42, 49, None), [])
         l = [("LimiteMaximo", "Valor", 49), ("ReceitaCorrenteLiquidaAjustada", "Valor", 100), ("LimiteMaximo", "% sobre a RCL", .49)]
         self.assertEqual(contas.pct_pessoal([dict(cod_conta=c, coluna=k, valor=v) for c, k, v in l], "LimiteMaximo"), 49)
+
+    def test_inflacao_contribuicoes_somam_o_total(self):
+        m, meses = {"a": {"01": 10, "02": 0}, "b": {"01": 0, "02": 10}}, ("01", "02")
+        c, total = inflacao.contribuicoes(m, {g: dict.fromkeys(meses, 50) for g in m}, dict.fromkeys(meses, 5))
+        self.assertEqual((c, total), ({"a": 5, "b": 5.25}, 10.25))
 
     def test_receita(self):
         linha = "2026;Março;AC;1.000,50;;2;0;0;0;0;0;0"

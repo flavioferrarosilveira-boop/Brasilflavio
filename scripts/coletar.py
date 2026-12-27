@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from urllib.parse import quote
 from threading import Lock
-import atos, avaliacao, contas, gastos, setores
+import atos, avaliacao, contas, gastos, inflacao, setores
 from comum import agora, baixar, baixar_json, gravar, ler, numero
 from config import SGS, IBGE, UFS, IBGE_UF, FOCUS, FMI, BM, PAISES, G20, UE, SECOES
 
@@ -43,6 +43,11 @@ def ibge(tabela, variavel, periodos, local, classe=None, contem=""):
     if contem.lower() not in d[0]["variavel"].lower():
         raise RuntimeError(f"tabela {tabela}: variável inesperada '{d[0]['variavel']}'")
     return {s["localidade"]["id"]: s["serie"] for s in d[0]["resultados"][0]["series"]}
+
+
+def baixar_ibge(u):
+    with VEZ_IBGE:
+        return baixar_json(u)
 
 
 def ibge_categorias(tabela, variavel, periodos, classe, categorias, extra, contem):
@@ -357,6 +362,7 @@ def main():
         list(ex.map(bloco, (("Estados", lambda: estados(series.get("ipca_mes", {}).get("pontos", []))), ("Banco Central, Boletim Focus", focus), ("Comparação mundial", mundo),
                             ("Tesouro Nacional: gasto federal por área", lambda: gastos.coletar(series.get("ipca_mes", {}).get("pontos", []), status)),
                             ("Tesouro Nacional: contas dos estados", lambda: contas.coletar({c: v[0] for c, v in UFS.items()}, series.get("ipca_mes", {}).get("pontos", []), status)),
+                            ("IBGE: inflação por grupo e produto", lambda: inflacao.coletar(baixar_ibge, status)),
                             ("IBGE: economia por setor", lambda: setores.coletar(ibge_categorias, status)),
                      ("Atos oficiais", lambda: atos.coletar(status)))))
     gravar("status.json", {"gerado_em": agora().isoformat(timespec="minutes"), "fontes": STATUS})
