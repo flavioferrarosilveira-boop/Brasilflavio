@@ -8,6 +8,7 @@ Painel da economia do Brasil e dos estados, atualizado duas vezes por dia (08h17
 | Este ano × ano anterior | Cada indicador contra o mesmo período do ano anterior |
 | Próximos 4 anos | Projeções do mercado (Focus) e do FMI, e o diário desde 27/12/2026 |
 | Gasto do governo | Para onde vai o dinheiro federal: saúde, educação, Previdência, juros e demais áreas |
+| Contas dos estados | Dívida, servidores, resultado, investimento, ICMS e gasto por área de cada estado |
 | Estados | Mapa, ranking, estados mais pobres e ficha de cada um |
 | Setores | Agropecuária, indústria e serviços: peso, crescimento, emprego, salário e cada ramo |
 | Comércio exterior | Importação e exportação por país, produto e estado |

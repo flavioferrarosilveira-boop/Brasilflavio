@@ -1,5 +1,5 @@
 "use strict";
-const D = {}, ABAS = [["resumo", "Visão geral"], ["setores", "Setores"], ["gastos", "Gasto do governo"], ["ano", "Este ano × ano anterior"], ["futuro", "Próximos 4 anos"], ["estados", "Estados"],
+const D = {}, ABAS = [["resumo", "Visão geral"], ["setores", "Setores"], ["gastos", "Gasto do governo"], ["contas", "Contas dos estados"], ["ano", "Este ano × ano anterior"], ["futuro", "Próximos 4 anos"], ["estados", "Estados"],
   ["comercio", "Comércio exterior"], ["mundo", "Brasil no G20"], ["indicadores", "Indicadores"], ["leis", "Leis e atos"], ["fontes", "Fontes e método"]];
 const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const nf = (v, c = 0) => (Math.abs(v) < 0.5 * 10 ** -c ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
@@ -27,7 +27,7 @@ const S = () => D.indicadores?.series || {};
 const nomes = (a) => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " e " + a.at(-1);
 const seletor = (rot, ops, atual, muda) => h("label", {}, rot, h("select", { onchange: e => muda(e.target.value) }, ops.map(([v, t]) => h("option", { value: v, selected: v === atual }, t))));
 
-const SOBRE = { setores: "Agropecuária, indústria e serviços", gastos: "Saúde, educação, Previdência e juros", ano: "O que mudou em um ano", futuro: "Projeções até 2030", estados: "Mapa, ricos e pobres", comercio: "Importação e exportação", mundo: "Posição entre os países", indicadores: "Todos os gráficos", leis: "Diário Oficial e Congresso", fontes: "De onde vêm os números" };
+const SOBRE = { setores: "Agropecuária, indústria e serviços", gastos: "Saúde, educação, Previdência e juros", contas: "Dívida, salários, ICMS e investimento", ano: "O que mudou em um ano", futuro: "Projeções até 2030", estados: "Mapa, ricos e pobres", comercio: "Importação e exportação", mundo: "Posição entre os países", indicadores: "Todos os gráficos", leis: "Diário Oficial e Congresso", fontes: "De onde vêm os números" };
 
 /* ---------- Visão geral ---------- */
 function resumo() {
@@ -58,6 +58,8 @@ function resumo() {
   if (st) out.push(h("h2", {}, "Nos setores"), h("p", {}, st), h("div", { class: "grade kpi tres" }, D.setores.pib.itens.filter(i => !i.pai).map(cartaoSetor)), h("p", { style: "margin-top:12px" }, h("a", { href: "#setores" }, "Ver todos os setores")));
   const gs = gastosResumo();
   if (gs) out.push(h("h2", {}, "No gasto do governo"), h("p", {}, gs, " ", h("a", { href: "#gastos" }, "Ver o gasto por área")));
+  const ct = contasResumo();
+  if (ct) out.push(h("h2", {}, "Nas contas dos estados"), h("p", {}, ct, " ", h("a", { href: "#contas" }, "Ver as contas de cada estado")));
   const m = mundoResumo();
   if (m) out.push(h("h2", {}, "No mundo"), h("p", {}, m));
   const e = estadosResumo();
@@ -162,8 +164,8 @@ function futuro() {
 /* ---------- Estados ---------- */
 /* rótulos fora do mapa (estados pequenos do litoral): posição vertical na coluna à direita */
 const FORA = ["RN", "PB", "PE", "AL", "SE", "ES", "RJ"];
-function mapaBrasil(met, sel, aoTocar) {
-  const E = D.estados, G = D.mapa, m = E.metricas[met], caixa = h("div", { class: "mapa" });
+function mapaBrasil(met, sel, aoTocar, E = D.estados) {
+  const G = D.mapa, m = E.metricas[met], caixa = h("div", { class: "mapa" });
   const com = Object.entries(E.ufs).filter(([, u]) => u.m[met]?.[0] != null).sort((a, b) => b[1].m[met][0] - a[1].m[met][0]);
   const pos = {}, faixa = {}, lim = {};
   com.forEach(([k, u], i) => { const f = 5 - Math.floor(i * 5 / com.length), v = u.m[met][0]; pos[k] = i + 1; faixa[k] = f; (lim[f] ??= []).push(v); });
@@ -316,6 +318,55 @@ function gastos() {
     h("p", { class: "fraco peq", style: "margin-top:12px" }, h("a", { href: "https://siconfi.tesouro.gov.br", target: "_blank", rel: "noopener" }, "Tesouro Nacional, Siconfi (relatório RREO, anexos 1 e 2)"))];
 }
 
+/* ---------- Contas dos estados ---------- */
+let conMet = "divida";
+/* v: [atual, um ano antes]; tudo como parte da receita para comparar estados de tamanhos diferentes */
+const CONTAS = {
+  divida: ["Dívida", "%", 0, "taxa", -1, "Dívida líquida como parte da receita de um ano. O limite da lei é 200%. Negativo quer dizer que o estado tem mais dinheiro guardado que dívida.", c => c.divida?.pct],
+  pessoal: ["Gasto com servidores", "%", 1, "taxa", -1, "Folha do Executivo, com aposentados, como parte da receita de um ano. O limite da lei é 49%, ou 48,6% onde há tribunal de contas dos municípios.", c => c.pessoal?.pct],
+  resultado: ["Sobra ou falta de dinheiro", "%", 1, "taxa", 1, "Receita menos despesa no ano, sem contar a dívida, como parte da receita. Negativo quer dizer que gastou mais do que arrecadou.", c => c.primario.map((v, i) => v == null || !c.receita[i] ? null : v / c.receita[i] * 100)],
+  investimento: ["Investimento", "%", 1, "taxa", 1, "Obras e equipamentos como parte da receita do ano.", c => c.investimento.map((v, i) => v == null || !c.receita[i] ? null : v / c.receita[i] * 100)],
+  icms: ["ICMS por habitante", "R$", 0, "valor", 1, "Principal imposto dos estados, somado em 12 meses e dividido pela população. O ano anterior está corrigido pela inflação.", c => c.icms.map((v, i) => v == null || !c.populacao ? null : v * 1e6 / c.populacao * (i ? c.inflacao : 1))],
+  fpe: ["Dependência de Brasília", "%", 0, "taxa", -1, "Quanto da receita vem do Fundo de Participação dos Estados, repassado pela União.", c => c.fpe.map((v, i) => v == null || !c.rcl[i] ? null : v / c.rcl[i] * 100)]
+};
+function contasBase() {
+  const metricas = {}, ufs = {};
+  for (const [k, [nome, unidade, casas, tipo, bom, explica]] of Object.entries(CONTAS)) metricas[k] = { nome, unidade, casas, tipo, bom, explica };
+  for (const [k, u] of Object.entries(D.estados.ufs)) { const c = D.contas.estados[k]; ufs[k] = { nome: u.nome, regiao: u.regiao, c, m: c ? Object.fromEntries(Object.entries(CONTAS).map(([q, x]) => [q, x[6](c) || [null, null]])) : {} }; }
+  return { metricas, ufs };
+}
+function contasResumo() {
+  if (!D.contas || !D.estados) return null;
+  const l = Object.values(contasBase().ufs).filter(u => u.c), n = (t, f) => { const x = l.filter(f).map(u => u.nome); return x.length ? `${t}: ${nomes(x)}. ` : ""; };
+  const neg = l.filter(u => u.m.resultado[0] < 0).length;
+  return n("Gastam com servidores mais do que a lei permite", u => u.c.alertas.includes("folha acima do limite da lei")) + n("Dívida acima do limite", u => u.c.alertas.includes("dívida acima do limite")) + `${neg} dos ${l.length} estados gastaram mais do que arrecadaram no ano, sem contar a dívida.`;
+}
+function contas() {
+  const tit = h("h1", {}, "As contas de cada estado");
+  if (!D.contas || !D.estados) return [tit, vazio()];
+  const B = contasBase(), m = B.metricas[conMet], us = Object.entries(B.ufs).filter(([, u]) => u.c), us$ = v => valor(v, "R$ mi");
+  if (!B.ufs[ufSel].c) ufSel = us[0][0];
+  const com = us.filter(([, u]) => u.m[conMet][0] != null).sort((a, b) => b[1].m[conMet][0] - a[1].m[conMet][0]), u = B.ufs[ufSel], c = u.c;
+  const mudou = (k, q) => { const x = varUf(B.metricas[k], q.m[k]); if (x === null) return null; const r = Math.abs(x) < (B.metricas[k].tipo === "taxa" ? .3 : 1) ? "estavel" : x * B.metricas[k].bom > 0 ? "melhor" : "pior"; return h("span", { class: "sinal " + r }, (r === "estavel" ? "● " : x > 0 ? "▲ " : "▼ ") + txVar(B.metricas[k], x)); };
+  const fim = `${MES[c.periodo[1] - 1]}/${c.periodo[0]}`, atras = us.filter(([, x]) => x.c.periodo.join() !== us.map(q => q[1].c.periodo).sort((a, b) => b[0] - a[0] || b[1] - a[1])[0].join());
+  const alerta = us.filter(([, x]) => x.c.alertas.length).sort((a, b) => b[1].c.alertas.length - a[1].c.alertas.length || b[1].m.pessoal[0] - a[1].m.pessoal[0]);
+  const real = p => txReal(reaisDe(c, p)), escolhe = k => { ufSel = k; desenhar(false); };
+  return [tit, h("p", {}, contasResumo()),
+    h("div", { class: "filtros" }, seletor("O que comparar", Object.entries(B.metricas).map(([k, x]) => [k, x.nome]), conMet, v => { conMet = v; desenhar(false); }), seletor("Estado", us.map(([k, x]) => [k, x.nome]).sort((a, b) => a[1].localeCompare(b[1])), ufSel, escolhe)),
+    h("section", { class: "cartao" }, h("h3", {}, m.nome), h("p", { class: "fraco peq" }, `${m.explica} Toque em um estado para ver as contas dele.`), D.mapa ? mapaBrasil(conMet, ufSel, escolhe, B) : null),
+    h("h2", {}, u.nome), h("p", { class: "fraco" }, c.alertas.length ? `Atenção: ${nomes(c.alertas)}. ` : "Dentro dos limites da lei para dívida e servidores. ", `Contas até ${fim}` + (c.divida ? `; dívida e servidores até ${MES[c.divida.periodo[1] - 1]}/${c.divida.periodo[0]}.` : ".")),
+    h("div", { class: "grade kpi" }, Object.entries(B.metricas).map(([k, x]) => h("div", { class: "cartao" }, h("span", { class: "fraco peq" }, x.nome), h("span", { class: "num" }, valor(u.m[k][0], x.unidade, x.casas)), mudou(k, u))),
+      h("div", { class: "cartao" }, h("span", { class: "fraco peq" }, "Receita em 12 meses"), h("span", { class: "num" }, us$(c.rcl[0])), h("span", { class: "sinal neutro" }, `${real(c.rcl)} sem a inflação`)),
+      h("div", { class: "cartao" }, h("span", { class: "fraco peq" }, "Pagou de dívida no ano"), h("span", { class: "num" }, us$(c.servico_divida[0])), h("span", { class: "sinal neutro" }, `${real(c.servico_divida)} sem a inflação`))),
+    h("div", { class: "grade dois" }, h("section", { class: "cartao" }, h("h3", {}, `Para onde vai o dinheiro: ${u.nome}`), c.areas.length ? [h("p", { class: "fraco peq" }, `As 12 maiores áreas, jan–${MES[c.periodo[1] - 1]} ${c.periodo[0]}. Total de ${us$(c.gasto[0])}.`), barras({ titulo: "Gasto por área", fmt: us$, corResto: "var(--s1)", itens: c.areas.slice(0, 12).map(([n, v, b]) => ({ nome: n.replace("estados e municípios", "municípios"), valor: v, extra: `${nf(v / c.gasto[0] * 100, 1)}% do total; ${real([v, b])} em um ano, sem a inflação` })) })] : h("p", { class: "fraco" }, "O relatório de gasto por área deste estado veio incompleto.")),
+      h("section", { class: "cartao" }, h("h3", {}, "Todos em ordem: " + m.nome.replace(/^[A-Z](?=[a-z])/, x => x.toLowerCase())), h("div", { style: "margin-top:12px" }, barras({ titulo: m.nome, linha: 24, fmt: v => valor(v, m.unidade, m.casas), itens: com.map(([k, x]) => ({ nome: x.nome, valor: x.m[conMet][0], destaque: k === ufSel })) })))),
+    h("h2", {}, "Estados em alerta"), alerta.length ? h("section", { class: "cartao" }, h("ul", { class: "lista" }, alerta.map(([, x]) => h("li", {}, h("span", {}, x.nome, h("br"), h("span", { class: "fraco peq" }, nomes(x.c.alertas).replace(/^./, q => q.toUpperCase()))), h("span", {}, `Servidores ${valor(x.m.pessoal[0], "%", 1)}`, h("br"), h("span", { class: "fraco peq" }, `Dívida ${valor(x.m.divida[0], "%", 0)}`)))))) : h("p", {}, "Nenhum estado perto dos limites da lei."),
+    h("p", { class: "fraco peq", style: "margin-top:10px" }, "Folha: alerta a partir de 90% do limite, prudencial a partir de 95%. Acima do prudencial, a lei proíbe dar aumento e criar cargos."),
+    h("h2", {}, "Todos os estados, lado a lado"), tabela(["Estado", ...Object.values(B.metricas).map(x => x.nome), "Receita em 12 meses"], [...us].sort((a, b) => a[1].nome.localeCompare(b[1].nome)).map(([, x]) => [x.nome, ...Object.entries(B.metricas).map(([k, q]) => valor(x.m[k][0], q.unidade, q.casas)), us$(x.c.rcl[0])])),
+    atras.length ? h("p", { class: "fraco peq", style: "margin-top:10px" }, `Com relatório mais antigo que os demais: ${nomes(atras.map(([, x]) => `${x.nome} (${MES[x.c.periodo[1] - 1]}/${x.c.periodo[0]})`))}.`) : null,
+    h("p", { class: "fraco peq", style: "margin-top:12px" }, "Os números são declarados pelos próprios estados ao Tesouro Nacional: contas a cada dois meses, dívida e folha a cada quatro. Um estado pode pagar pouca dívida porque negociou uma pausa com a União, e não porque deve pouco. Fonte: ", h("a", { href: "https://siconfi.tesouro.gov.br", target: "_blank", rel: "noopener" }, "Siconfi, relatórios RREO e RGF"), ".")];
+}
+
 /* ---------- Comércio exterior ---------- */
 let comFluxo = "import";
 function comercio() {
@@ -433,12 +484,12 @@ function fontes() {
     h("p", {}, "A nota mede direção, não nível: um país com dívida alta pode ter nota boa se a dívida estiver caindo. O dólar e as importações aparecem sem julgamento, porque subir pode ser bom ou ruim. Valores marcados como corrigidos pela inflação usam o IPCA."),
     p.length ? tabela(["Indicador", "Peso", "Melhora quando", "Estável se variar menos de"], p.map(x => [x.nome, String(x.peso), x.bom > 0 ? "sobe" : x.bom < 0 ? "cai" : "–", x.comp ? nf(x.comp.limiar, 1) + (x.comp.unidade_variacao === "%" ? "%" : " p.p.") : "–"])) : null,
     h("h2", {}, "Limites"), h("p", {}, "O painel é atualizado duas vezes por dia, mas cada indicador só muda quando o órgão divulga: o dólar é diário, a inflação é mensal, o PIB é trimestral e o PIB dos estados sai com cerca de dois anos de atraso."),
-    h("h2", {}, "O que ainda não está aqui"), h("ul", {}, ["Contas, dívida e ICMS de cada estado", "Inflação por grupo, como alimentos, energia e transporte", "Pobreza e fome", "Contratações e demissões com carteira por setor e por estado", "Bolsa de valores e risco-país", "Atos do Senado e projetos em discussão nas assembleias dos estados"].map(t => h("li", {}, t))),
+    h("h2", {}, "O que ainda não está aqui"), h("ul", {}, ["Inflação por grupo, como alimentos, energia e transporte", "Pobreza e fome", "Contratações e demissões com carteira por setor e por estado", "Bolsa de valores e risco-país", "Atos do Senado e projetos em discussão nas assembleias dos estados"].map(t => h("li", {}, t))),
     h("h2", {}, "Situação da última coleta"), h("p", { class: "fraco" }, f.length ? `${f.length - ruins.length} de ${f.length} coletas funcionaram. Quando uma fonte falha, o painel mantém o último dado válido.` : "Nenhuma coleta registrada."),
     f.length ? tabela(["Fonte", "Situação", "Detalhe"], [...ruins, ...f.filter(x => x.ok)].map(x => [x.fonte, h("span", { class: "sinal " + (x.ok ? "melhor" : "pior") }, x.ok ? "✓ certa" : "✕ falhou"), x.detalhe.length > 70 ? x.detalhe.slice(0, 70) + "…" : x.detalhe])) : null];
 }
 
-const TELAS = { resumo, ano, futuro, estados, setores, gastos, comercio, mundo, indicadores, leis, fontes };
+const TELAS = { resumo, ano, futuro, estados, setores, gastos, contas, comercio, mundo, indicadores, leis, fontes };
 function desenhar(topo = true) {
   const id = TELAS[location.hash.slice(1)] ? location.hash.slice(1) : "resumo", main = document.getElementById("conteudo"), y = scrollY;
   dica.some();
@@ -452,7 +503,7 @@ function desenhar(topo = true) {
 }
 addEventListener("hashchange", () => desenhar());
 (async () => {
-  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "setores", "gastos", "mapa"].map(async n => {
+  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "setores", "gastos", "contas", "mapa"].map(async n => {
     try { const r = await fetch(`${n === "mapa" ? "assets" : "data"}/${n}.json`, { cache: "no-cache" }); if (r.ok) D[n] = await r.json(); } catch { /* a tela avisa que falta o dado */ }
   }));
   const g = D.status?.gerado_em;

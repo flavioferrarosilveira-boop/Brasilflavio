@@ -1,4 +1,5 @@
 import unittest
+import contas
 import gastos
 import setores
 from avaliacao import comparar, deflacionar, nota, veredito
@@ -72,6 +73,13 @@ class Testes(unittest.TestCase):
         a, det, total = gastos.por_area(itens, gastos.PAGO)
         self.assertEqual(a, {"Saúde": 40, "Dívida: juros e amortização": 40, "Repasses a estados e municípios": 20})
         self.assertEqual((det["Saúde"], total), ({"Administração": 40}, 100))
+
+    def test_contas_alertas_e_erro_de_digitacao(self):
+        self.assertEqual(contas.limites(49.03, 49, 7), ["folha acima do limite da lei"])
+        self.assertEqual(contas.limites(47.4, 49, 211), ["folha acima do limite prudencial", "dívida acima do limite"])
+        self.assertEqual(contas.limites(42, 49, None), [])
+        l = [("LimiteMaximo", "Valor", 49), ("ReceitaCorrenteLiquidaAjustada", "Valor", 100), ("LimiteMaximo", "% sobre a RCL", .49)]
+        self.assertEqual(contas.pct_pessoal([dict(cod_conta=c, coluna=k, valor=v) for c, k, v in l], "LimiteMaximo"), 49)
 
     def test_receita(self):
         linha = "2026;Março;AC;1.000,50;;2;0;0;0;0;0;0"
