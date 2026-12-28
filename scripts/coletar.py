@@ -1,11 +1,11 @@
 """Coleta diária das fontes oficiais. Uma fonte fora do ar nunca apaga o dado anterior."""
-import sys
+import os, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from urllib.parse import quote
 from threading import Lock
 import assembleias, atos, avaliacao, caged, contas, gastos, inflacao, mercado, pobreza, setores
-from comum import agora, baixar, baixar_json, gravar, ler, numero
+from comum import agora, baixar, baixar_json, com_prazo, gravar, ler, numero
 from config import SGS, IBGE, UFS, IBGE_UF, FOCUS, FMI, BM, PAISES, G20, UE, SECOES
 
 STATUS = []
@@ -347,19 +347,26 @@ def resumo(series):
     return n
 
 
+PRAZO = 480  # segundos para todas as fontes depois das séries nacionais
+
+
 def main():
     series = indicadores()
     if series:
         resumo(series)
-    def bloco(par):
-        nome, fn = par
-        try:
-            fn()
-        except Exception as e:
-            status(nome, False, str(e))
+    vagas = threading.Semaphore(5)
 
-    with ThreadPoolExecutor(5) as ex:
-        list(ex.map(bloco, (("Estados", lambda: estados(series.get("ipca_mes", {}).get("pontos", []))), ("Banco Central, Boletim Focus", focus), ("Comparação mundial", mundo),
+    def bloco(nome):
+        with vagas:
+            inicio = time.monotonic()
+            try:
+                blocos[nome]()
+            except Exception as e:
+                status(nome, False, str(e))
+            print(f"     {time.monotonic() - inicio:.0f} s  {nome}", flush=True)
+        return True
+
+    blocos = dict((("Estados", lambda: estados(series.get("ipca_mes", {}).get("pontos", []))), ("Banco Central, Boletim Focus", focus), ("Comparação mundial", mundo),
                             ("Tesouro Nacional: gasto federal por área", lambda: gastos.coletar(series.get("ipca_mes", {}).get("pontos", []), status)),
                             ("Tesouro Nacional: contas dos estados", lambda: contas.coletar({c: v[0] for c, v in UFS.items()}, series.get("ipca_mes", {}).get("pontos", []), status)),
                             ("Ministério do Trabalho: Novo Caged por estado", lambda: caged.coletar({v[0]: v[1] for v in UFS.values()}, status)),
@@ -368,12 +375,19 @@ def main():
                             ("IBGE: pobreza e fome", lambda: pobreza.coletar({c: v[0] for c, v in UFS.items()}, baixar_ibge, status)),
                             ("IBGE: inflação por grupo e produto", lambda: inflacao.coletar(baixar_ibge, status)),
                             ("IBGE: economia por setor", lambda: setores.coletar(ibge_categorias, status)),
-                     ("Atos oficiais", lambda: atos.coletar(status)))))
+                     ("Atos oficiais", lambda: atos.coletar(status))))
+    prontos = com_prazo(bloco, blocos, PRAZO)
+    for nome in blocos:
+        if nome not in prontos:
+            status(nome, False, f"passou do prazo de {PRAZO // 60} minutos; ficam os dados anteriores")
     gravar("status.json", {"gerado_em": agora().isoformat(timespec="minutes"), "fontes": STATUS})
     falhas = sum(not s["ok"] for s in STATUS)
     print(f"{len(STATUS) - falhas} coletas certas, {falhas} com falha")
     if not series:
         sys.exit("Nenhuma série nacional disponível")
+    if len(prontos) < len(blocos):
+        sys.stdout.flush()
+        os._exit(0)  # não espera as fontes que passaram do prazo
 
 
 if __name__ == "__main__":

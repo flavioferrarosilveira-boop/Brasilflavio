@@ -1,5 +1,5 @@
 """Funções compartilhadas: HTTP com novas tentativas, datas e leitura/gravação de JSON."""
-import json, os, time, urllib.request, urllib.error
+import json, os, threading, time, urllib.request, urllib.error
 from datetime import datetime, timezone, timedelta
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -12,25 +12,37 @@ def agora():
     return datetime.now(BRT)
 
 
+QUEDAS = {}  # falhas seguidas por servidor nesta coleta
+LIMITE_QUEDAS = 3
+
+
 def baixar(url, corpo=None, tentativas=3, espera=60, codificacao="utf-8"):
     """Baixa uma URL (POST em JSON quando há corpo) e devolve o texto."""
     dados = json.dumps(corpo).encode() if corpo is not None else None
     cab = {"User-Agent": UA, "Accept": "application/json, text/html;q=0.9, */*;q=0.5"}
     if dados:
         cab["Content-Type"] = "application/json"
-    erro = None
+    erro, servidor, fora = None, url.split("/")[2], True
+    if QUEDAS.get(servidor, 0) >= LIMITE_QUEDAS:
+        raise RuntimeError(f"{servidor} está fora do ar; ficam os dados anteriores")
     for i in range(tentativas):
         try:
             req = urllib.request.Request(url, data=dados, headers=cab)
             with urllib.request.urlopen(req, timeout=espera) as r:
-                return r.read().decode(codificacao, "replace")
+                texto = r.read().decode(codificacao, "replace")
+            QUEDAS[servidor] = 0
+            return texto
         except urllib.error.HTTPError as e:
             erro = e
             if e.code in (400, 401, 404) or (e.code == 403 and "ibge.gov.br" not in url):  # o IBGE usa 403 para excesso de pedidos
+                fora = False  # o servidor respondeu: o problema é só este pedido
                 break
         except Exception as e:  # rede instável: tenta de novo
             erro = e
-        time.sleep(3 * (i + 1) ** 2)
+        if i < tentativas - 1:
+            time.sleep(3 * (i + 1) ** 2)
+    if fora:
+        QUEDAS[servidor] = QUEDAS.get(servidor, 0) + 1
     raise RuntimeError(f"{erro}")
 
 
@@ -42,6 +54,18 @@ def baixar_json(url, corpo=None, **kw):
             if i == 2:
                 raise RuntimeError("a fonte respondeu algo que não é JSON") from None
             time.sleep(4 * (i + 1))
+
+
+def com_prazo(fn, chaves, segundos):
+    """Roda fn(chave) em paralelo e devolve só o que terminou no prazo: uma fonte lenta não segura o painel."""
+    prontos = {}
+    fios = [threading.Thread(target=lambda k=k: prontos.__setitem__(k, fn(k)), daemon=True) for k in chaves]
+    for f in fios:
+        f.start()
+    fim = time.monotonic() + segundos
+    for f in fios:
+        f.join(max(0, fim - time.monotonic()))
+    return dict(prontos)
 
 
 def ler(nome, padrao=None):

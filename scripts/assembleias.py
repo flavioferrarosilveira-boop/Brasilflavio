@@ -1,9 +1,9 @@
 """Projetos de lei com tema econômico nas assembleias estaduais que publicam dados legíveis por máquina."""
-import json, re, threading, time, urllib.request
+import json, re, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import timedelta
 from atos import _curto, classificar, limpo
-from comum import UA, agora, baixar, baixar_json, gravar, ler
+from comum import UA, agora, baixar, baixar_json, com_prazo, gravar, ler
 
 DIAS = 120
 SAPL = {"AC": "sapl.al.ac.leg.br", "AL": "sapl.al.al.leg.br", "PB": "sapl3.al.pb.leg.br", "TO": "sapl.al.to.leg.br"}
@@ -117,18 +117,6 @@ def pernambuco(corte):
 
 PRAZO = 100  # segundos para todas as assembleias
 FONTES = {**{uf: (lambda c, s=s: sapl(s, c)) for uf, s in SAPL.items()}, "DF": distrito_federal, "MG": minas_gerais, "SP": sao_paulo, "PE": pernambuco}
-
-
-def com_prazo(fn, chaves, segundos):
-    """Roda fn(chave) em paralelo e devolve só o que terminou no prazo: uma assembleia lenta não segura o painel."""
-    prontos = {}
-    fios = [threading.Thread(target=lambda k=k: prontos.__setitem__(k, fn(k)), daemon=True) for k in chaves]
-    for f in fios:
-        f.start()
-    fim = time.monotonic() + segundos
-    for f in fios:
-        f.join(max(0, fim - time.monotonic()))
-    return dict(prontos)
 
 
 def coletar(status):
