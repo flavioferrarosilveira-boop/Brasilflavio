@@ -1,7 +1,6 @@
 """Projetos de lei com tema econômico nas assembleias estaduais que publicam dados legíveis por máquina."""
-import json, re, urllib.request
+import json, re, threading, time, urllib.request
 import xml.etree.ElementTree as ET
-from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from atos import _curto, classificar, limpo
 from comum import UA, agora, baixar, baixar_json, gravar, ler
@@ -9,7 +8,7 @@ from comum import UA, agora, baixar, baixar_json, gravar, ler
 DIAS = 120
 SAPL = {"AC": "sapl.al.ac.leg.br", "AL": "sapl.al.al.leg.br", "PB": "sapl3.al.pb.leg.br", "TO": "sapl.al.to.leg.br"}
 PROJETO = re.compile(r"^(projeto de lei|projeto de codigo|proposta de emenda|medida provisoria)")
-FORA = re.compile(r"\b(denomina|utilidade publica|comenda|medalha|titulo de cidad|(?:dia|semana|mes) (?:estadual|distrital|do|da|de)|calendario oficial|patrimonio cultural|patrimonio imaterial|doacao)\b")
+FORA = re.compile(r"\b(denomina|denominacao|desafetacao|utilidade publica|comenda|medalha|titulo de cidad|(?:dia|semana|mes) (?:estadual|distrital|do|da|de)|calendario oficial|patrimonio cultural|patrimonio imaterial|doacao)\b")
 
 
 def montar(id_, data, titulo, ementa, situacao, url, autor=None):
@@ -77,12 +76,15 @@ def sao_paulo(corte):
     return lidos, [x for x in r if x]
 
 
+SITUACAO_MG = {"Anexado": "Juntado a outro projeto parecido", "Transformado em norma jurídica": "Virou lei"}
+
+
 def ler_minas(itens, corte):
     r = []
     for p in itens:
         if (p.get("dataPublicacao") or "") >= corte:
             autor = re.split(r"\s{2,}|\n", (p.get("autor") or "").strip())[0]
-            r.append(montar(f"{p['siglaTipoProjeto']}{p['numero']}-{p['ano']}", p["dataPublicacao"], f"{p['tipoProjeto'].capitalize()} {p['numero']}/{p['ano']}", p.get("ementa"), p.get("situacao"),
+            r.append(montar(f"{p['siglaTipoProjeto']}{p['numero']}-{p['ano']}", p["dataPublicacao"], f"{p['tipoProjeto'].capitalize()} {p['numero']}/{p['ano']}", p.get("ementa"), SITUACAO_MG.get(p.get("situacao"), p.get("situacao")),
                             f"https://www.almg.gov.br/projetos-de-lei/{p['siglaTipoProjeto']}/{p['numero']}/{p['ano']}", autor or None))
     return r
 
@@ -102,7 +104,7 @@ def minas_gerais(corte):
 
 def pernambuco(corte):
     lidos, r = 0, []
-    for p in ET.fromstring(baixar(f"https://dadosabertos.alepe.pe.gov.br/api/v1/proposicoes/projetos/?ano={agora().year}", tentativas=2, espera=60).encode()):
+    for p in ET.fromstring(baixar(f"https://dadosabertos.alepe.pe.gov.br/api/v1/proposicoes/projetos/?ano={agora().year}", tentativas=2, espera=25).encode()):
         a = p.attrib
         data = "-".join(reversed(a.get("dataPublicacao", "").split("/")))
         if data < corte or not PROJETO.match(limpo(a["tipo"])):
@@ -113,7 +115,20 @@ def pernambuco(corte):
     return lidos, [x for x in r if x]
 
 
+PRAZO = 100  # segundos para todas as assembleias
 FONTES = {**{uf: (lambda c, s=s: sapl(s, c)) for uf, s in SAPL.items()}, "DF": distrito_federal, "MG": minas_gerais, "SP": sao_paulo, "PE": pernambuco}
+
+
+def com_prazo(fn, chaves, segundos):
+    """Roda fn(chave) em paralelo e devolve só o que terminou no prazo: uma assembleia lenta não segura o painel."""
+    prontos = {}
+    fios = [threading.Thread(target=lambda k=k: prontos.__setitem__(k, fn(k)), daemon=True) for k in chaves]
+    for f in fios:
+        f.start()
+    fim = time.monotonic() + segundos
+    for f in fios:
+        f.join(max(0, fim - time.monotonic()))
+    return dict(prontos)
 
 
 def coletar(status):
@@ -125,15 +140,16 @@ def coletar(status):
             lidos, p = FONTES[uf](corte)
             if not lidos:
                 raise RuntimeError("nenhum projeto lido")
-            return uf, {"lido_em": agora().date().isoformat(), "lidos": lidos, "projetos": sorted(p, key=lambda x: (x["data"], x["id"]), reverse=True)}, None
+            return {"lido_em": agora().date().isoformat(), "lidos": lidos, "projetos": sorted(p, key=lambda x: (x["data"], x["id"]), reverse=True)}, None
         except Exception as e:
-            return uf, None, f"{uf}: {e}"
+            return None, f"{uf}: {e}"
 
-    with ThreadPoolExecutor(6) as ex:
-        for uf, d, erro in ex.map(uma, FONTES):
-            if d:
-                estados[uf] = d
-            else:
-                falhas.append(erro)
+    prontos = com_prazo(uma, FONTES, PRAZO)
+    for uf in FONTES:
+        d, erro = prontos.get(uf, (None, f"{uf}: passou do prazo de {PRAZO} s"))
+        if d:
+            estados[uf] = d
+        else:
+            falhas.append(erro)
     gravar("assembleias.json", {"gerado_em": agora().isoformat(timespec="minutes"), "dias": DIAS, "estados": dict(sorted(estados.items()))})
     status("Assembleias estaduais", len(falhas) < len(FONTES), f"{len(FONTES) - len(falhas)} de {len(FONTES)} lidas" + (f". {'; '.join(falhas)}" if falhas else ""))
