@@ -10,12 +10,20 @@ jobs:
     steps:
       - run: |
           python3 - <<'P'
-          import urllib.request,time
-          U={"MG":"https://dadosabertos.almg.gov.br/api/v2/proposicoes/pesquisa/direcionada?ano=2026&tp=20&p=1&formato=json","SP":"https://legis-api-portal-prd.al.sp.gov.br/processo?page=0&size=1&ano=2026","PE":"https://dadosabertos.alepe.pe.gov.br/api/v1/proposicoes/projetos/?ano=2026"}
-          for k,u in U.items():
-              t=time.time()
-              try:
-                  with urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"painel-economia-brasil/1.0","Accept":"application/json, */*;q=0.5"}),timeout=20) as r: x=f"{r.status} {r.read(200000).decode('utf-8','replace')[:2500]}"
-              except Exception as e: x=repr(e)[:160]
-              print(f"SONDA {k} {round(time.time()-t,1)}s {' '.join(x.split())}",flush=True)
+          import urllib.request,time,json
+          from concurrent.futures import ThreadPoolExecutor as T
+          B="https://dadosabertos.almg.gov.br/api/v2/proposicoes/pesquisa/direcionada?formato=json&ano=2026&p=1&tp=3"
+          V={"tipo":"&tipo=PL","ini":"&ini=20260830&fim=20261228","tipo+ini":"&tipo=PL&ini=20260830&fim=20261228","ord1":"&tipo=PL&ord=1","ord3":"&tipo=PL&ord=3","tp100":"&tipo=PL&ord=3&tp=100"}
+          def g(k):
+              t=time.time();u=B+V[k]
+              if k=="tp100":u=u.replace("&tp=3","")
+              for n in range(2):
+                  try:
+                      with urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"painel-economia-brasil/1.0","Accept":"application/json"}),timeout=60) as r:b=r.read()
+                      d=json.loads(b)["resultado"];L=d.get("listaItem",[])
+                      return f"SONDA {k} {round(time.time()-t,1)}s {len(b)} {d['noOcorrencias']} {d.get('ordenacao')} {len(L)} "+json.dumps([[x.get(c) for c in ('proposicao','tipoProjeto','dataPublicacao','situacao','situacaoGeral','autor','dataUltimaAcao')]+[(x.get('ementa') or x.get('assunto') or '')[:90]] for x in L[:3]],ensure_ascii=False)+" "+str(list(L[0]) if L else '')
+                  except Exception as e:s=repr(e)[:160]
+              return f"SONDA {k} {round(time.time()-t,1)}s {s}"
+          with T(2) as x:
+              for r in x.map(g,V):print(r,flush=True)
           P
