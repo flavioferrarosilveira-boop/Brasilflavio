@@ -1,0 +1,21 @@
+name: Sonda das assembleias
+on:
+  push:
+    paths: [".github/workflows/sonda.yml"]
+permissions: {}
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - run: |
+          python3 - <<'P'
+          import urllib.request,time
+          U={"RR":"https://sapl.al.rr.leg.br/api/materia/materialegislativa/?ano=2026&page_size=1","PI":"https://sapl.al.pi.leg.br/api/materia/materialegislativa/?ano=2026&page_size=1","AM":"https://sapl.al.am.leg.br/api/materia/materialegislativa/?ano=2026&page_size=1","RO":"https://sapl.al.ro.leg.br/api/materia/materialegislativa/?ano=2026&page_size=1","AL":"https://sapl.al.al.leg.br/api/materia/materialegislativa/?ano=2026&page_size=1","TO":"https://sapl.al.to.leg.br/api/materia/materialegislativa/?ano=2026&page_size=1","AC":"https://sapl.al.ac.leg.br/api/materia/materialegislativa/?ano=2026&page_size=1","PB":"https://sapl3.al.pb.leg.br/api/materia/materialegislativa/?ano=2026&page_size=1","PE":"https://dadosabertos.alepe.pe.gov.br/api/v1/proposicoes/projetos/?ano=2026","MG":"https://dadosabertos.almg.gov.br/ws/proposicoes/pesquisa/direcionada?ano=2026&tp=5&formato=json","MGv2":"https://dadosabertos.almg.gov.br/api/v2/proposicoes/pesquisa/direcionada?ano=2026&formato=json","SP":"https://www.al.sp.gov.br/repositorioDados/processo_legislativo/","PR":"https://webservices.assembleia.pr.leg.br/api/public/proposicao/campos","MT":"https://www.al.mt.gov.br/proposicao?tipoPropositura=1","DF":"https://ple.cl.df.gov.br/pleservico/api/public/proposicao/1"}
+          for k,u in U.items():
+              t=time.time()
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"painel-economia-brasil/1.0","Accept":"application/json, */*;q=0.5"}),timeout=12) as r: x=f"{r.status} {r.read(1500).decode('utf-8','replace')[:700]}"
+              except Exception as e: x=repr(e)[:160]
+              print(f"::notice title={k}::{round(time.time()-t,1)}s {' '.join(x.split())}",flush=True)
+          P
