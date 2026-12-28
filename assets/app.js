@@ -1,6 +1,6 @@
 "use strict";
 const D = {}, ABAS = [["resumo", "Visão geral"], ["inflacao", "Inflação"], ["emprego", "Emprego"], ["setores", "Setores"], ["gastos", "Gasto do governo"], ["contas", "Contas dos estados"], ["pobreza", "Pobreza e fome"], ["mercado", "Bolsa e risco-país"], ["ano", "Este ano × ano anterior"], ["futuro", "Próximos 4 anos"], ["estados", "Estados"],
-  ["comercio", "Comércio exterior"], ["mundo", "Brasil no G20"], ["indicadores", "Indicadores"], ["leis", "Leis e atos"], ["fontes", "Fontes e método"]];
+  ["comercio", "Comércio exterior"], ["mundo", "Brasil no G20"], ["indicadores", "Indicadores"], ["leis", "Leis e atos"], ["assembleias", "Leis nos estados"], ["fontes", "Fontes e método"]];
 const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const nf = (v, c = 0) => (Math.abs(v) < 0.5 * 10 ** -c ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
 const ESC = { "R$ mi": ["R$ ", 1e6], "US$ mi": ["US$ ", 1e6], "R$ bi": ["R$ ", 1e9], "US$ bi": ["US$ ", 1e9], "vínculos": ["", 1], "habitantes": ["", 1] };
@@ -27,7 +27,7 @@ const S = () => D.indicadores?.series || {};
 const nomes = (a) => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " e " + a.at(-1);
 const seletor = (rot, ops, atual, muda) => h("label", {}, rot, h("select", { onchange: e => muda(e.target.value) }, ops.map(([v, t]) => h("option", { value: v, selected: v === atual }, t))));
 
-const SOBRE = { mercado: "Ibovespa, nota de crédito e juros do governo", pobreza: "Quem vive com menos, em cada estado", emprego: "Contratações e demissões com carteira", inflacao: "Alimentos, luz, gasolina e cada produto", setores: "Agropecuária, indústria e serviços", gastos: "Saúde, educação, Previdência e juros", contas: "Dívida, salários, ICMS e investimento", ano: "O que mudou em um ano", futuro: "Projeções até 2030", estados: "Mapa, ricos e pobres", comercio: "Importação e exportação", mundo: "Posição entre os países", indicadores: "Todos os gráficos", leis: "Diário Oficial e Congresso", fontes: "De onde vêm os números" };
+const SOBRE = { assembleias: "Projetos em algumas assembleias", mercado: "Ibovespa, nota de crédito e juros do governo", pobreza: "Quem vive com menos, em cada estado", emprego: "Contratações e demissões com carteira", inflacao: "Alimentos, luz, gasolina e cada produto", setores: "Agropecuária, indústria e serviços", gastos: "Saúde, educação, Previdência e juros", contas: "Dívida, salários, ICMS e investimento", ano: "O que mudou em um ano", futuro: "Projeções até 2030", estados: "Mapa, ricos e pobres", comercio: "Importação e exportação", mundo: "Posição entre os países", indicadores: "Todos os gráficos", leis: "Diário Oficial e Congresso", fontes: "De onde vêm os números" };
 
 /* ---------- Visão geral ---------- */
 function resumo() {
@@ -647,6 +647,28 @@ function ato(a) {
     (a.placar || a.situacao) && h("p", { class: "peq" }, a.placar && h("b", {}, `Placar: ${a.placar[0]} a favor, ${a.placar[1]} contra. `), a.situacao && h("b", {}, a.situacao + ".")),
     h("p", { class: "peq" }, h("span", { class: "etiqueta" }, a.tema), a.origem !== "Diário Oficial" && h("span", { class: "etiqueta" }, a.tipo), h("b", {}, "Pode afetar: "), a.afeta.join(", ") + ". ", h("span", { class: "fraco" }, a.pista || a.canal)));
 }
+/* ---------- Leis nos estados ---------- */
+let asUf = "", asTema = "", asBusca = "", nAs = 30;
+function assembleias() {
+  const X = D.assembleias?.estados, tit = h("h1", {}, "Leis nos estados"); if (!X || !Object.keys(X).length) return [tit, vazio()];
+  const nome = k => D.estados?.ufs[k]?.nome || k, ufs = Object.keys(X).sort((a, b) => nome(a).localeCompare(nome(b))), todos = Object.keys(D.estados?.ufs || {}), fora = todos.filter(k => !X[k]).map(nome).sort((a, b) => a.localeCompare(b));
+  const P = ufs.flatMap(k => X[k].projetos.map(p => ({ ...p, uf: k }))).sort((a, b) => b.data.localeCompare(a.data)), limpo = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), alvo = h("section", { class: "cartao" });
+  const lista = () => {
+    const v = P.filter(p => (!asUf || p.uf === asUf) && (!asTema || p.tema === asTema) && (!asBusca || limpo(p.titulo + " " + p.resumo).includes(limpo(asBusca))));
+    alvo.replaceChildren(h("p", { class: "fraco peq" }, `${v.length} ${v.length === 1 ? "projeto encontrado" : "projetos encontrados"}`), ...v.slice(0, nAs).map(p => h("article", { class: "ato" }, h("div", { class: "fraco peq" }, `${dt(p.data)} · ${nome(p.uf)}${p.autor ? " · " + p.autor : ""}`),
+      h("h3", {}, h("a", { href: p.url, target: "_blank", rel: "noopener" }, p.titulo)), h("p", { class: "peq" }, p.resumo), h("p", { class: "peq" }, h("span", { class: "etiqueta" }, p.tema), p.situacao && h("span", { class: "etiqueta" }, p.situacao), h("b", {}, "Pode afetar: "), p.afeta.join(", ") + "."))),
+      v.length > nAs ? h("p", {}, h("button", { onclick: () => { nAs += 30; lista(); } }, "Mostrar mais")) : "");
+  };
+  lista();
+  const temas = [...new Set(P.map(p => p.tema))].sort((a, b) => a.localeCompare(b)).map(t => [t, t]);
+  return [tit, h("p", {}, `Projetos apresentados nos últimos ${D.assembleias.dias} dias que mexem com a economia, em ${ufs.length} dos 27 estados: ${ufs.map(nome).join(", ").replace(/, ([^,]*)$/, " e $1")}.`),
+    h("p", { class: "fraco" }, "Só entram as assembleias que publicam os projetos em um formato que o painel consegue ler. O tema é apontado automaticamente por palavras-chave e pode errar."),
+    h("div", { class: "filtros" }, seletor("Estado", [["", "Todos"], ...ufs.map(k => [k, nome(k)])], asUf, v => { asUf = v; lista(); }), seletor("Tema", [["", "Todos os temas"], ...temas], asTema, v => { asTema = v; lista(); }),
+      h("label", {}, "Buscar", h("input", { type: "search", value: asBusca, placeholder: "ex.: ICMS", oninput: e => { asBusca = e.target.value; lista(); } }))), alvo,
+    h("h2", {}, "O que foi lido em cada estado"), tabela(["Estado", "Projetos lidos", "Com tema econômico", "Última leitura"], ufs.map(k => [nome(k), nf(X[k].lidos, 0), nf(X[k].projetos.length, 0), dt(X[k].lido_em)])),
+    fora.length > 0 && h("p", { class: "fraco peq", style: "margin-top:12px" }, `Ainda não estão aqui: ${fora.join(", ")}.`)];
+}
+
 /* medidas provisórias que valem agora e ainda dependem do Congresso */
 function medidasProvisorias() {
   const M = (D.atos?.mps || []).filter(m => !m.prazo || m.prazo >= new Date().toISOString().slice(0, 10)); if (!M.length) return null;
@@ -680,12 +702,12 @@ function fontes() {
     h("p", {}, "A nota mede direção, não nível: um país com dívida alta pode ter nota boa se a dívida estiver caindo. O dólar e as importações aparecem sem julgamento, porque subir pode ser bom ou ruim. Valores marcados como corrigidos pela inflação usam o IPCA."),
     p.length ? tabela(["Indicador", "Peso", "Melhora quando", "Estável se variar menos de"], p.map(x => [x.nome, String(x.peso), x.bom > 0 ? "sobe" : x.bom < 0 ? "cai" : "–", x.comp ? nf(x.comp.limiar, 1) + (x.comp.unidade_variacao === "%" ? "%" : " p.p.") : "–"])) : null,
     h("h2", {}, "Limites"), h("p", {}, "O painel é atualizado duas vezes por dia, mas cada indicador só muda quando o órgão divulga: o dólar é diário, a inflação é mensal, o PIB é trimestral e o PIB dos estados sai com cerca de dois anos de atraso."),
-    h("h2", {}, "O que ainda não está aqui"), h("ul", {}, ["Projetos em discussão nas assembleias dos estados"].map(t => h("li", {}, t))),
+    h("h2", {}, "O que ainda não está aqui"), h("ul", {}, ["Projetos das assembleias de 21 estados"].map(t => h("li", {}, t))),
     h("h2", {}, "Situação da última coleta"), h("p", { class: "fraco" }, f.length ? `${f.length - ruins.length} de ${f.length} coletas funcionaram. Quando uma fonte falha, o painel mantém o último dado válido.` : "Nenhuma coleta registrada."),
     f.length ? tabela(["Fonte", "Situação", "Detalhe"], [...ruins, ...f.filter(x => x.ok)].map(x => [x.fonte, h("span", { class: "sinal " + (x.ok ? "melhor" : "pior") }, x.ok ? "✓ certa" : "✕ falhou"), x.detalhe.length > 70 ? x.detalhe.slice(0, 70) + "…" : x.detalhe])) : null];
 }
 
-const TELAS = { resumo, ano, futuro, estados, inflacao, emprego, setores, gastos, contas, pobreza, mercado, comercio, mundo, indicadores, leis, fontes };
+const TELAS = { resumo, ano, futuro, estados, inflacao, emprego, setores, gastos, contas, pobreza, mercado, comercio, mundo, indicadores, leis, assembleias, fontes };
 function desenhar(topo = true) {
   const id = TELAS[location.hash.slice(1)] ? location.hash.slice(1) : "resumo", main = document.getElementById("conteudo"), y = scrollY;
   dica.some();
@@ -699,7 +721,7 @@ function desenhar(topo = true) {
 }
 addEventListener("hashchange", () => desenhar());
 (async () => {
-  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "inflacao", "caged", "setores", "gastos", "contas", "pobreza", "mercado", "mapa"].map(async n => {
+  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "inflacao", "caged", "setores", "gastos", "contas", "pobreza", "mercado", "assembleias", "mapa"].map(async n => {
     try { const r = await fetch(`${n === "mapa" ? "assets" : "data"}/${n}.json`, { cache: "no-cache" }); if (r.ok) D[n] = await r.json(); } catch { /* a tela avisa que falta o dado */ }
   }));
   const g = D.status?.gerado_em;

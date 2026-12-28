@@ -19,6 +19,7 @@ Painel da economia do Brasil e dos estados, atualizado duas vezes por dia (08h17
 | Brasil no G20 | Posição do Brasil entre os 19 países do G20, com a União Europeia como referência |
 | Indicadores | Histórico de todas as séries |
 | Leis e atos | Diário Oficial, Câmara e Senado (com placar), por tema econômico, e medidas provisórias em vigor |
+| Leis nos estados | Projetos com tema econômico nas assembleias que publicam dados legíveis |
 | Fontes e método | Cálculo da nota e situação de cada coleta |
 
 ## Como funciona

@@ -1,0 +1,100 @@
+"""Projetos de lei com tema econômico nas assembleias estaduais que publicam dados legíveis por máquina."""
+import json, re, urllib.request
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from atos import _curto, classificar, limpo
+from comum import UA, agora, baixar, baixar_json, gravar, ler
+
+DIAS = 120
+SAPL = {"AC": "sapl.al.ac.leg.br", "AL": "sapl.al.al.leg.br", "PB": "sapl3.al.pb.leg.br", "TO": "sapl.al.to.leg.br"}
+PROJETO = re.compile(r"^(projeto de lei|projeto de codigo|proposta de emenda|medida provisoria)")
+FORA = re.compile(r"\b(denomina|utilidade publica|comenda|medalha|titulo de cidad|(?:dia|semana|mes) (?:estadual|distrital|do|da|de)|calendario oficial|patrimonio cultural|patrimonio imaterial|doacao)\b")
+
+
+def montar(id_, data, titulo, ementa, situacao, url, autor=None):
+    if FORA.search(limpo(ementa)):
+        return None
+    c = classificar(ementa)
+    return c and {"id": id_, "data": data, "titulo": titulo, "resumo": _curto(ementa, 320), "situacao": situacao, "url": url, "autor": autor, "tema": c["tema"], "afeta": c["afeta"]}
+
+
+def paginas(url, corte, campo, maximo=25):
+    """Lê páginas da mais nova para a mais antiga até passar da data de corte."""
+    for n in range(1, maximo + 1):
+        d = baixar_json(f"{url}&page={n}", tentativas=2, espera=30)
+        yield from (r for r in d["results"] if (r.get(campo) or "") >= corte)
+        if not d["results"] or not d["pagination"]["next_page"] or (d["results"][-1].get(campo) or "") < corte:
+            return
+
+
+def sapl(sede, corte):
+    api = f"https://{sede}/api"
+    tipos = {t["id"]: t["descricao"].strip() for t in baixar_json(f"{api}/materia/tipomaterialegislativa/?page_size=100", tentativas=3, espera=30)["results"]}
+    normas = {n["materia"]: n["__str__"] for n in paginas(f"{api}/norma/normajuridica/?o=-data&page_size=100", corte, "data") if n.get("materia")}
+    lidos, r = 0, []
+    for t, nome in tipos.items():
+        if not PROJETO.match(limpo(nome)):
+            continue
+        for m in paginas(f"{api}/materia/materialegislativa/?tipo={t}&o=-data_apresentacao&page_size=100", corte, "data_apresentacao"):
+            lidos += 1
+            lei = normas.get(m["id"])
+            sit = f"Virou {re.sub(r',.*', '', lei).capitalize().replace('ordinaria', 'ordinária')}" if lei else "Em discussão" if m.get("em_tramitacao") else "Tramitação encerrada"
+            r.append(montar(m["id"], m["data_apresentacao"], f"{nome.capitalize() if nome.isupper() else nome} {m['numero']}/{m['ano']}", m.get("ementa"), sit, f"https://{sede}/materia/{m['id']}"))
+    return lidos, [x for x in r if x]
+
+
+def distrito_federal(corte):
+    lidos, r = 0, []
+    for tipo in ("Projeto de Lei", "Projeto de Lei Complementar", "Proposta de Emenda à Lei Orgânica"):
+        for n in range(12):
+            req = urllib.request.Request(f"https://ple.cl.df.gov.br/pleservico/api/public/proposicao/filter?page={n}&size=50&sort=dataLeitura,DESC",
+                                         data=json.dumps({"tipoProposicao": tipo, "dataInicio": corte}).encode(), headers={"User-Agent": UA, "Content-Type": "application/json", "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=40) as x:
+                c = json.load(x)["content"]
+            novos = [p for p in c if (p.get("dataLeitura") or "") >= corte and p["tipoProposicao"] == tipo]
+            lidos += len(novos)
+            r += [montar(p["id"], p["dataLeitura"], f"{tipo} {p['siglaNumeroAno'].split()[-1]}", p.get("ementa"), (p.get("etapa") or "").split("(")[0].split(",")[0] or None,
+                         f"https://ple.cl.df.gov.br/#/proposicao/{p['id']}/consultar", p.get("autoria")) for p in novos]
+            if len(novos) < 50:
+                break
+    return lidos, [x for x in r if x]
+
+
+def pernambuco(corte):
+    lidos, r = 0, []
+    for p in ET.fromstring(baixar(f"https://dadosabertos.alepe.pe.gov.br/api/v1/proposicoes/projetos/?ano={agora().year}", tentativas=2, espera=25).encode()):
+        a = p.attrib
+        data = "-".join(reversed(a.get("dataPublicacao", "").split("/")))
+        if data < corte or not PROJETO.match(limpo(a["tipo"])):
+            continue
+        lidos += 1
+        r.append(montar(int(a["docid"]), data, f"{a['tipo'].capitalize()} {a['numero']}/{a['ano']}", a["ementa"], None,
+                        f"https://www.alepe.pe.gov.br/proposicao-texto-completo/?docid={a['docid']}&tipoprop=p", ", ".join(x.get("nome") for x in p.iter("autor"))[:120] or None))
+    return lidos, [x for x in r if x]
+
+
+FONTES = {**{uf: (lambda c, s=s: sapl(s, c)) for uf, s in SAPL.items()}, "DF": distrito_federal, "PE": pernambuco}
+
+
+def coletar(status):
+    corte = (agora().date() - timedelta(days=DIAS)).isoformat()
+    estados, falhas = (ler("assembleias.json", {}) or {}).get("estados", {}), []
+
+    def uma(uf):
+        try:
+            lidos, p = FONTES[uf](corte)
+            if not lidos:
+                raise RuntimeError("nenhum projeto lido")
+            return uf, {"lido_em": agora().date().isoformat(), "lidos": lidos, "projetos": sorted(p, key=lambda x: (x["data"], x["id"]), reverse=True)}, None
+        except Exception as e:
+            return uf, None, f"{uf}: {e}"
+
+    with ThreadPoolExecutor(6) as ex:
+        for uf, d, erro in ex.map(uma, FONTES):
+            if d:
+                estados[uf] = d
+            else:
+                falhas.append(erro)
+    gravar("assembleias.json", {"gerado_em": agora().isoformat(timespec="minutes"), "dias": DIAS, "estados": dict(sorted(estados.items()))})
+    status("Assembleias estaduais", len(falhas) < len(FONTES), f"{len(FONTES) - len(falhas)} de {len(FONTES)} lidas" + (f". {'; '.join(falhas)}" if falhas else ""))

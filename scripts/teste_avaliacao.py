@@ -1,4 +1,5 @@
 import unittest
+import assembleias
 import caged
 import contas
 import gastos
@@ -117,6 +118,12 @@ class Testes(unittest.TestCase):
         self.assertEqual((a["tema"], a["placar"], a["situacao"]), ("Orçamento e gasto público", [47, 25], "Virou a Lei nº 5 de 15/12/2026"))
         self.assertIsNone(senado.materia(p | {"apelido": None, "ementa": "Denomina Rodovia Fulano o trecho da BR-116."}, {}))
         self.assertEqual(senado.prazo({"itensCalendario": [{"papelItem": "PRAZO_ESPERADO", "descricaoItem": "Deliberação da Medida Provisória", "fim": "2027-02-12", "prazoProrrogado": "Não"}]}), ("2027-02-12", False))
+
+    def test_assembleias(self):
+        m = lambda e: assembleias.montar(1, "2026-12-01", "Projeto de Lei 1/2026", e, None, "u")
+        self.assertEqual(m("Altera a isenção do ICMS e do IPVA.")["tema"], "Tributos")
+        self.assertIsNone(m("Diretrizes para a concessão de atendimento prioritário."))
+        self.assertIsNone(m("Declara de utilidade pública a Associação dos Trabalhadores com isenção de imposto."))
 
     def test_receita(self):
         linha = "2026;Março;AC;1.000,50;;2;0;0;0;0;0;0"

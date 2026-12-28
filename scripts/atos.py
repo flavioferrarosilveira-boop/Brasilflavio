@@ -15,7 +15,7 @@ def limpo(s):
 
 
 TEMAS = [
-    ("Tributos", r"tribut|impost|contribuicao (?:para o|social)|\bpis\b|cofins|\bicms\b|\bibs\b|\bcbs\b|aliquota|isencao|isenta|desonera|simples nacional|\biof\b|\bipi\b|receita federal",
+    ("Tributos", r"tribut|impost|contribuicao (?:para o|social)|\bpis\b|cofins|\bicms\b|\bibs\b|\bcbs\b|aliquota|isencao|isenta|desonera|simples nacional|\biof\b|\bipi\b|\bipva\b|\bitcmd?\b|receita federal",
      ["arrecadação", "preços"], "Muda quanto empresas e famílias pagam: afeta a arrecadação e os preços."),
     ("Orçamento e gasto público", r"orcament|credito (?:extraordinario|suplementar|especial)|execucao financeira|contingenciamento|bloqueio de dotac|arcabouco|divida publica|tesouro nacional|limite de pagamento|despesas? (?:obrigator|discricionar|publica)|programacao financeira|responsabilidade fiscal|ajuste fiscal|limitacao de empenho|estabilidade macro|recursos transferidos pela uniao|fundo constitucional do distrito|cria \S+ (?:\([^)]*\) )?cargos|cria cargos|reajusta a remuneracao",
      ["resultado primário", "dívida pública"], "Altera a despesa ou a dívida: afeta o resultado primário e o espaço para investir."),
@@ -27,7 +27,7 @@ TEMAS = [
      ["emprego", "renda", "gasto público"], "Afeta renda das famílias e custo do trabalho; benefícios também pesam no orçamento."),
     ("Energia e combustíveis", r"energia eletrica|\baneel\b|petroleo|combustive|gas natural|biodiesel|etanol|mineracao|minerais criticos|leilao de (?:energia|transmissao)",
      ["inflação", "indústria", "investimento"], "Energia e combustível entram no custo de quase tudo: afetam inflação e indústria."),
-    ("Infraestrutura", r"infraestrutura|rodovia|ferrovia|portuari|terminal de uso privado|aeroport|concessao de|parceria publico-privada|saneamento|programa de parcerias|marinha mercante|minha casa,? minha vida|debentures incentivadas",
+    ("Infraestrutura", r"infraestrutura|rodovia|ferrovia|portuari|terminal de uso privado|aeroport|concessao d[aeo]s? (?:servicos? public|rodovia|ferrovia|aeroporto|porto|infraestrutura|energia|saneamento|uso)|parceria publico-privada|saneamento|programa de parcerias|marinha mercante|minha casa,? minha vida|debentures incentivadas",
      ["investimento", "produtividade"], "Obras e concessões elevam o investimento e reduzem custo logístico."),
     ("Agropecuária", r"agropecuar|\bsafra|plano safra|agricultura familiar|preco minimo|defeso|zoneamento agricola|cultivares|imovel rural",
      ["PIB do agro", "exportações", "preço dos alimentos"], "Afeta produção do campo, exportações e preço dos alimentos."),
