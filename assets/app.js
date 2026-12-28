@@ -660,8 +660,10 @@ function assembleias() {
       v.length > nAs ? h("p", {}, h("button", { onclick: () => { nAs += 30; lista(); } }, "Mostrar mais")) : "");
   };
   lista();
+  const parados = ufs.filter(k => Date.now() - new Date(X[k].lido_em) > 4 * 864e5);
   const temas = [...new Set(P.map(p => p.tema))].sort((a, b) => a.localeCompare(b)).map(t => [t, t]);
   return [tit, h("p", {}, `Projetos apresentados nos últimos ${D.assembleias.dias} dias que mexem com a economia, em ${ufs.length} dos 27 estados: ${ufs.map(nome).join(", ").replace(/, ([^,]*)$/, " e $1")}.`),
+    parados.length > 0 && h("p", {}, h("b", {}, "Atenção: "), `sem leitura nova há mais de 3 dias em ${parados.map(k => `${nome(k)} (última em ${dt(X[k].lido_em)})`).join(", ")}.`),
     h("p", { class: "fraco" }, "Só entram as assembleias que publicam os projetos em um formato que o painel consegue ler. O tema é apontado automaticamente por palavras-chave e pode errar."),
     h("div", { class: "filtros" }, seletor("Estado", [["", "Todos"], ...ufs.map(k => [k, nome(k)])], asUf, v => { asUf = v; lista(); }), seletor("Tema", [["", "Todos os temas"], ...temas], asTema, v => { asTema = v; lista(); }),
       h("label", {}, "Buscar", h("input", { type: "search", value: asBusca, placeholder: "ex.: ICMS", oninput: e => { asBusca = e.target.value; lista(); } }))), alvo,
