@@ -61,9 +61,48 @@ def distrito_federal(corte):
     return lidos, [x for x in r if x]
 
 
+def sao_paulo(corte):
+    """Serviço de dados que abastece a pesquisa pública do site da Alesp. Tipos: 1 projeto de lei, 2 lei complementar, 5 emenda à Constituição."""
+    lidos, r = 0, []
+    for n in range(20):
+        d = baixar_json(f"https://legis-api-portal-prd.al.sp.gov.br/processo?flPropositura=true&dtInicio={corte}&listaIdTipoProcesso=1&listaIdTipoProcesso=2&listaIdTipoProcesso=5&sort=desc&page={n}&size=100", tentativas=2, espera=40)
+        for p in d["content"]:
+            if (p.get("dtPublicacao") or "") < corte:
+                continue
+            lidos += 1
+            sit = "Virou lei" if p.get("transformadoNorma") else "Vetado" if p.get("houveVeto") else "Em discussão"
+            r.append(montar(p["idProcesso"], p["dtPublicacao"], p["descricao"], p.get("resumo"), sit, f"https://www.al.sp.gov.br/propositura/{p['idProcesso']}", (p.get("autorPrincipal") or "").title() or None))
+        if d["last"]:
+            break
+    return lidos, [x for x in r if x]
+
+
+def ler_minas(itens, corte):
+    r = []
+    for p in itens:
+        if (p.get("dataPublicacao") or "") >= corte:
+            autor = re.split(r"\s{2,}|\n", (p.get("autor") or "").strip())[0]
+            r.append(montar(f"{p['siglaTipoProjeto']}{p['numero']}-{p['ano']}", p["dataPublicacao"], f"{p['tipoProjeto'].capitalize()} {p['numero']}/{p['ano']}", p.get("ementa"), p.get("situacao"),
+                            f"https://www.almg.gov.br/projetos-de-lei/{p['siglaTipoProjeto']}/{p['numero']}/{p['ano']}", autor or None))
+    return r
+
+
+def minas_gerais(corte):
+    lidos, r = 0, []
+    for tipo in ("PL", "PLC", "PEC"):
+        for n in range(1, 11):
+            d = baixar_json(f"https://dadosabertos.almg.gov.br/api/v2/proposicoes/pesquisa/direcionada?formato=json&tipo={tipo}&ini={corte.replace('-', '')}&fim={agora():%Y%m%d}&tp=100&p={n}", tentativas=2, espera=60)["resultado"]
+            itens = d.get("listaItem") or []
+            lidos += len(itens)
+            r += ler_minas(itens, corte)
+            if n * 100 >= d["noOcorrencias"]:
+                break
+    return lidos, [x for x in r if x]
+
+
 def pernambuco(corte):
     lidos, r = 0, []
-    for p in ET.fromstring(baixar(f"https://dadosabertos.alepe.pe.gov.br/api/v1/proposicoes/projetos/?ano={agora().year}", tentativas=2, espera=25).encode()):
+    for p in ET.fromstring(baixar(f"https://dadosabertos.alepe.pe.gov.br/api/v1/proposicoes/projetos/?ano={agora().year}", tentativas=2, espera=60).encode()):
         a = p.attrib
         data = "-".join(reversed(a.get("dataPublicacao", "").split("/")))
         if data < corte or not PROJETO.match(limpo(a["tipo"])):
@@ -74,7 +113,7 @@ def pernambuco(corte):
     return lidos, [x for x in r if x]
 
 
-FONTES = {**{uf: (lambda c, s=s: sapl(s, c)) for uf, s in SAPL.items()}, "DF": distrito_federal, "PE": pernambuco}
+FONTES = {**{uf: (lambda c, s=s: sapl(s, c)) for uf, s in SAPL.items()}, "DF": distrito_federal, "MG": minas_gerais, "SP": sao_paulo, "PE": pernambuco}
 
 
 def coletar(status):

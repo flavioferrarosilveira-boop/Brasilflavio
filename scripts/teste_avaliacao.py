@@ -122,6 +122,10 @@ class Testes(unittest.TestCase):
     def test_assembleias(self):
         m = lambda e: assembleias.montar(1, "2026-12-01", "Projeto de Lei 1/2026", e, None, "u")
         self.assertEqual(m("Altera a isenção do ICMS e do IPVA.")["tema"], "Tributos")
+        self.assertEqual(m("Orça a Receita e fixa a Despesa do Estado para o exercício de 2027.")["tema"], "Orçamento e gasto público")
+        p = {"tipoProjeto": "PROJETO DE LEI", "siglaTipoProjeto": "PL", "numero": "6187", "ano": "2026", "autor": "Governador do Estado\n", "ementa": "Estima as receitas e fixa as despesas do Orçamento Fiscal.", "situacao": "Aguardando sanção", "dataPublicacao": "2026-10-16"}
+        r = assembleias.ler_minas([p, p | {"dataPublicacao": "2026-01-01"}], "2026-09-01")
+        self.assertEqual([(x["titulo"], x["autor"], x["situacao"]) for x in r], [("Projeto de lei 6187/2026", "Governador do Estado", "Aguardando sanção")])
         self.assertIsNone(m("Diretrizes para a concessão de atendimento prioritário."))
         self.assertIsNone(m("Declara de utilidade pública a Associação dos Trabalhadores com isenção de imposto."))
 
