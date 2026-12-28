@@ -1,0 +1,21 @@
+name: Sonda das assembleias
+on:
+  push:
+    paths: [".github/workflows/sonda.yml"]
+permissions: {}
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - run: |
+          python3 - <<'P'
+          import urllib.request,time
+          U={"MG":"https://dadosabertos.almg.gov.br/api/v2/proposicoes/pesquisa/direcionada?ano=2026&tp=20&p=1&formato=json","SP":"https://legis-api-portal-prd.al.sp.gov.br/processo?page=0&size=1&ano=2026","PE":"https://dadosabertos.alepe.pe.gov.br/api/v1/proposicoes/projetos/?ano=2026"}
+          for k,u in U.items():
+              t=time.time()
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"painel-economia-brasil/1.0","Accept":"application/json, */*;q=0.5"}),timeout=20) as r: x=f"{r.status} {r.read(200000).decode('utf-8','replace')[:2500]}"
+              except Exception as e: x=repr(e)[:160]
+              print(f"SONDA {k} {round(time.time()-t,1)}s {' '.join(x.split())}",flush=True)
+          P
