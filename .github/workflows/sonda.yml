@@ -1,0 +1,14 @@
+name: Sonda das assembleias
+on:
+  push:
+    paths: [".github/workflows/sonda.yml"]
+permissions: {}
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: |
+          S(){ curl -sL -m 35 -A "painel-economia-brasil/1.0" -o /tmp/$1 -w "SONDA $1 %{http_code} %{size_download} %{time_total}s %{errormsg}\n" "$2"; }
+          S se "https://aleselegis.al.se.leg.br/spl/consulta-producao.aspx?tipo=1&ano_proposicao=2026" & S rn "https://transparencialegislativa.al.rn.leg.br/" & S ap "https://elegis.al.ap.leg.br/portal/proposicoes?tipo_proposicao=1" & wait
+          [ -f /tmp/se ] && echo "SONDA corpo $(sed 's/<[^>]*>/ /g' /tmp/se | tr -s ' \n\r\t' ' ' | cut -c1-2500)"; true
