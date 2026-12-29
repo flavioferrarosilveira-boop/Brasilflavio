@@ -7,7 +7,10 @@ function h(tag, attrs, ...filhos) {
     if (v === null || v === undefined || v === false) continue;
     if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? "" : v);
   }
-  e.append(...filhos.flat().filter(f => f !== null && f !== undefined && f !== false));
+  const bons = filhos.flat().filter(f => f !== null && f !== undefined && f !== false);
+  if (tag === "h2" || tag === "h3") e.append(...bandeirasDoTitulo(bons[0]));
+  else if (tag === "span") e.append(...[bandeira(bons[0])].filter(Boolean));
+  e.append(...bons);
   return e;
 }
 function s(tag, attrs, texto) {
@@ -20,7 +23,7 @@ const dica = {
   el: () => document.getElementById("dica"),
   mostra(x, y, titulo, linhas) {
     const d = this.el();
-    d.replaceChildren(h("div", { class: "fraco" }, titulo), ...linhas.map(l =>
+    d.replaceChildren(h("div", { class: "fraco" }, bandeira(titulo), titulo), ...linhas.map(l =>
       h("div", {}, l.cor && h("i", { style: `background:${l.cor}` }), h("b", {}, l.valor), l.nome ? " " + l.nome : "")));
     d.hidden = false;
     const r = d.getBoundingClientRect();
@@ -40,11 +43,11 @@ function escala(min, max, n = 4) {
   return t;
 }
 function tabela(cab, linhas, classe) {
-  return h("div", { class: "rolar" }, h("table", { class: classe }, h("thead", {}, h("tr", {}, cab.map(c => h("th", { scope: "col" }, c)))),
-    h("tbody", {}, linhas.map(l => h("tr", {}, l.map(c => h("td", {}, c)))))));
+  return h("div", { class: "rolar" }, h("table", { class: classe }, h("thead", {}, h("tr", {}, cab.map(c => h("th", { scope: "col" }, bandeira(c), c)))),
+    h("tbody", {}, linhas.map(l => h("tr", {}, l.map(c => h("td", {}, typeof c === "string" ? bandeira(c.split(", ")[0]) : null, c)))))));
 }
 function legenda(series) {
-  return h("div", { class: "legenda" }, series.map(x => h("span", {}, h("i", { style: `background:${x.cor}` }), x.nome)));
+  return h("div", { class: "legenda" }, series.map(x => h("span", {}, h("i", { style: `background:${x.cor}` }), bandeira(x.nome), x.nome)));
 }
 
 /* series: [{nome, cor, valores:[n|null], tracejada?, muda?}] sobre os mesmos rótulos */
@@ -122,7 +125,7 @@ function barras(o) {
   const desenha = () => {
     /* nome comprido demais para a tela: vai em cima da barra, não ao lado */
     const L = Math.max(260, caixa.clientWidth), larguraNome = Math.max(...val.map(i => i.nome.length)) * 6.9 + 10, cima = larguraNome > L * .52;
-    const topo = cima ? 17 : 0, alt = (o.linha || 27) + topo, A = val.length * alt + 4, esq = cima ? 0 : larguraNome;
+    const topo = cima ? 17 : 0, alt = (o.linha || 27) + topo, A = val.length * alt + 4, bd = val.some(i => bandeira(i.pais || i.nome)) ? 25 : 0, esq = cima ? 0 : larguraNome + bd;
     const rot = Math.max(...val.map(i => fmt(i.valor).length)) * 7 + 12;
     const a = esq + (mi < 0 ? rot : 0), b = L - (ma > 0 ? rot : 4), X = v => a + (v - mi) * (b - a) / ((ma - mi) || 1);
     const svg = s("svg", { viewBox: `0 0 ${L} ${A}`, height: A, role: "group", "aria-label": o.titulo });
@@ -132,8 +135,10 @@ function barras(o) {
       const d = neg ? `M${z} ${y}H${z - w + r}q${-r} 0 ${-r} ${r}v${e - 2 * r}q0 ${r} ${r} ${r}H${z}z` : `M${z} ${y}H${z + w - r}q${r} 0 ${r} ${r}v${e - 2 * r}q0 ${r} ${-r} ${r}H${z}z`;
       const g = s("g", { tabindex: 0, role: "img", "aria-label": `${it.nome}: ${fmt(it.valor)}${it.extra ? ", " + it.extra : ""}` });
       g.append(s("rect", { x: 0, y: y - 4 - topo, width: L, height: alt, fill: "transparent" }), s("path", { d, fill: cor }),
-        s("text", { x: 0, y: cima ? y - 5 : y + e / 2 + 4, class: it.destaque ? "forte" : "" }, it.nome),
+        s("text", { x: bd, y: cima ? y - 5 : y + e / 2 + 4, class: it.destaque ? "forte" : "" }, it.nome),
         s("text", { x: neg ? z - w - 5 : z + w + 5, y: y + e / 2 + 4, "text-anchor": neg ? "end" : "start", class: it.destaque ? "forte" : "" }, fmt(it.valor)));
+      const bn = BANDEIRA[it.pais || it.nome], by = cima ? y - 15 : y + e / 2 - 6;
+      if (bn) g.append(s("image", { href: bn, x: 0, y: by, width: 18, height: 12.6, preserveAspectRatio: "none", "aria-hidden": "true" }), s("rect", { x: .25, y: by + .25, width: 17.5, height: 12.1, rx: 1.5, class: "bfio" }));
       const mostra = ev => { const q = g.getBoundingClientRect(); dica.mostra(ev.clientX || q.left + 80, ev.clientY || q.top, it.nome, [{ valor: fmt(it.valor) }, ...(it.extra ? [{ valor: "", nome: it.extra }] : [])]); };
       g.addEventListener("pointermove", mostra); g.addEventListener("focus", mostra);
       g.addEventListener("pointerleave", () => dica.some()); g.addEventListener("blur", () => dica.some());
