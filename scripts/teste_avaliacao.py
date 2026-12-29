@@ -153,5 +153,24 @@ class Testes(unittest.TestCase):
         self.assertEqual(ler_receita("cab\n" + linha), {"AC": {"2026-03-01": 1002.5}})
 
 
+class Novas(unittest.TestCase):
+    def test_fechamento_le_a_cotacao_de_venda(self):
+        import moeda
+        r = moeda.ler_fechamento("28/12/2026;220;A;USD;5,66850000;5,66910000;1;1\n28/12/2026;999;A;XXX;1;1;1;1\n28/12/2026;470;A;JPY;0,0348;0,03488;162;163\n")
+        self.assertEqual(r, {"USD": 5.6691, "JPY": 0.03488})
+
+    def test_chegadas_le_o_formato_novo_e_o_antigo(self):
+        import turismo
+        novo = "Via_de_acesso;UF;nome_pais_correto;mes;ano;Chegadas\r\nAérea;São Paulo;China;Março;2026;1.234\r\nAérea;Bahia;Chile;janeiro;2026;0\r\n"
+        velho = "Continente;cod continente;País;cod pais;UF;cod uf;Via;cod via;ano;Mês;cod mes;Chegadas\nÁsia;1;China;2;Bahia;3;Marítima;4;1995;dezembro;12;7\n"
+        self.assertEqual(turismo.ler_chegadas(novo), [(3, "China", "São Paulo", "Aérea", 1234)])
+        self.assertEqual(turismo.ler_chegadas(velho), [(12, "China", "Bahia", "Marítima", 7)])
+        self.assertEqual(turismo.somar([(1, "A", "x", "y", 5), (3, "A", "x", "y", 2), (12, "A", "x", "y", 9)], 1, 3), {"A": 7})
+
+    def test_brics_tem_onze_membros_e_dez_parceiros(self):
+        import brics
+        self.assertEqual((len(brics.MEMBROS), len(brics.PARCEIROS), len(brics.TODOS)), (11, 10, 21))
+
+
 if __name__ == "__main__":
     unittest.main()

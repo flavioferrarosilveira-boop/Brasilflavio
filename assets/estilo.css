@@ -119,3 +119,4 @@ h4{font-size:.9rem;margin:0 0 6px}
 .filtros label,.filtros select{min-width:0;max-width:100%}
 @media(max-width:760px){.filtros label:has(select){width:100%}.filtros select{width:100%}}
 .mps { margin: 12px 0; } .mps summary { cursor: pointer; padding: 6px 0; }
+@media(max-width:760px){table.estreita{font-size:.82rem}.estreita th,.estreita td{padding:9px 4px}.estreita th:first-child,.estreita td:first-child{min-width:0;padding-left:0}.estreita th{white-space:normal}}

@@ -4,8 +4,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from urllib.parse import quote
 from threading import Lock
-import assembleias, atos, avaliacao, caged, contas, gastos, inflacao, mercado, pobreza, setores
-from comum import agora, baixar, baixar_json, com_prazo, gravar, ler, numero
+import assembleias, atos, avaliacao, caged, contas, gastos, inflacao, mercado, pobreza, setores, brics, moeda, turismo
+from comum import agora, baixar, baixar_json, com_prazo, gravar, ler, numero, fmi
 from config import SGS, IBGE, UFS, IBGE_UF, FOCUS, FMI, BM, PAISES, G20, UE, SECOES
 
 STATUS = []
@@ -298,7 +298,7 @@ def mundo():
     ok = 0
     for mid, cfg in FMI.items():
         try:
-            v = baixar_json(f"https://www.imf.org/external/datamapper/api/v1/{cfg['codigo']}")["values"][cfg["codigo"]]
+            v = fmi(cfg["codigo"])
             m[mid] = {**{k: x for k, x in cfg.items() if k != "codigo"}, "fonte": "FMI, World Economic Outlook",
                       "url": f"https://www.imf.org/external/datamapper/{cfg['codigo']}@WEO",
                       "paises": {p: {a: round(x, 4) for a, x in v[p].items() if int(a) >= ano - 12 and x is not None} for p in [*PAISES, "EU"] if p in v}}
@@ -370,6 +370,9 @@ def main():
                             ("Tesouro Nacional: gasto federal por área", lambda: gastos.coletar(series.get("ipca_mes", {}).get("pontos", []), status)),
                             ("Tesouro Nacional: contas dos estados", lambda: contas.coletar({c: v[0] for c, v in UFS.items()}, series.get("ipca_mes", {}).get("pontos", []), status)),
                             ("Ministério do Trabalho: Novo Caged por estado", lambda: caged.coletar({v[0]: v[1] for v in UFS.values()}, status)),
+                            ("BRICS", lambda: brics.coletar(status)),
+                            ("Moeda", lambda: moeda.coletar(sgs, status)),
+                            ("Turismo", lambda: turismo.coletar(sgs, baixar_ibge, status)),
                             ("Assembleias estaduais", lambda: assembleias.coletar(status)),
                             ("B3 e Tesouro: Bolsa e risco do país", lambda: mercado.coletar(status)),
                             ("IBGE: pobreza e fome", lambda: pobreza.coletar({c: v[0] for c, v in UFS.items()}, baixar_ibge, status)),

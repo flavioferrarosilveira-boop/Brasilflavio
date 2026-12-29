@@ -95,3 +95,15 @@ def numero(v):
         return float(str(v).replace(",", "."))
     except ValueError:
         return None
+
+
+FMI_URL = "https://www.imf.org/external/datamapper/api/v1/"
+_fmi, _vez_fmi = {}, threading.Lock()
+
+
+def fmi(codigo):
+    """{país: {ano: valor}} de um indicador do FMI. O arquivo vem com todos os países: baixa uma vez só por coleta."""
+    with _vez_fmi:
+        if codigo not in _fmi:
+            _fmi[codigo] = baixar_json(FMI_URL + codigo)["values"][codigo]
+        return _fmi[codigo]
