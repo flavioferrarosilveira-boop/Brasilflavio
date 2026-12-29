@@ -1,6 +1,8 @@
 "use strict";
 const D = {}, ABAS = [["resumo", "Visão geral"], ["inflacao", "Inflação"], ["emprego", "Emprego"], ["setores", "Setores"], ["gastos", "Gasto do governo"], ["contas", "Contas dos estados"], ["pobreza", "Pobreza e fome"], ["mercado", "Bolsa e risco-país"], ["ano", "Este ano × ano anterior"], ["futuro", "Próximos 4 anos"], ["estados", "Estados"], ["municipios", "Municípios"],
-  ["comercio", "Comércio exterior"], ["brics", "BRICS"], ["moeda", "Moeda"], ["turismo", "Turismo"], ["mundo", "Brasil no G20"], ["indicadores", "Indicadores"], ["leis", "Leis e atos"], ["assembleias", "Leis nos estados"], ["fontes", "Fontes"], ["seguranca", "Segurança"], ["social", "Programas sociais"], ["commodities", "Commodities"]];
+  ["comercio", "Comércio exterior"], ["brics", "BRICS"], ["moeda", "Moeda"], ["turismo", "Turismo"], ["mundo", "Brasil no G20"], ["indicadores", "Indicadores"], ["seguranca", "Segurança"], ["social", "Programas sociais"], ["commodities", "Commodities"]];
+/* Menu: Visão geral primeiro, o resto em ordem alfabética, e leis e fontes no fim */
+ABAS.splice(1, ABAS.length, ...ABAS.slice(1).sort((a, b) => a[1].localeCompare(b[1], "pt-BR")), ["assembleias", "Leis nos estados"], ["leis", "Leis e atos"], ["fontes", "Fontes"]);
 const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const nf = (v, c = 0) => (Math.abs(v) < 0.5 * 10 ** -c ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
 const ESC = { "R$ mi": ["R$ ", 1e6], "US$ mi": ["US$ ", 1e6], "R$ bi": ["R$ ", 1e9], "US$ bi": ["US$ ", 1e9], "vínculos": ["", 1], "habitantes": ["", 1] };
