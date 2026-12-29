@@ -91,13 +91,14 @@ def ler_mes(base, m):
 
 
 def portal(r, base, fim):
-    """Lê os meses que faltam e confere de novo os três últimos; mês sem arquivo não teve pagamento."""
+    """Lê os meses que faltam e confere de novo os três mais novos; mês sem arquivo não teve pagamento."""
     pasta, nome, _, de = BASES[base]
-    d, visto = r.setdefault(base, {}), r.setdefault("visto", {})
+    d, visto = dict(r.get(base, {})), r.setdefault("visto", {})
     lista = list(meses(de))
+    conferir, recusado = {x.replace("-", "") for x in sorted(d)[-3:]}, []
     for m in reversed(lista):
         k, ref = f"{m[:4]}-{m[4:]}", f"{base}-{m}"
-        if k in d and m not in lista[-3:]:
+        if k in d and m not in conferir:
             continue
         if time.time() > fim:
             break
@@ -112,9 +113,14 @@ def portal(r, base, fim):
         except urllib.error.HTTPError as e:
             if e.code not in (403, 404):
                 raise
-    r[base], r["visto"] = dict(sorted(d.items())), {k: v for k, v in visto.items() if k[-6:] in lista[-3:]}
+            if k in d:  # um mês que já existia não some: é o portal recusando a leitura
+                recusado.append(k)
     if not d:
         raise RuntimeError("nenhum mês disponível")
+    novos = {f"{base}-{x.replace('-', '')}" for x in sorted(d)[-3:]}
+    r[base], r["visto"] = dict(sorted(d.items())), {k: v for k, v in visto.items() if not k.startswith(base + "-") or k in novos}
+    if recusado:
+        raise RuntimeError(f"o portal recusou a leitura de {recusado[0]}; ficam os dados até {max(d)}")
     return f"{len(d)} meses, até {max(d)}"
 
 

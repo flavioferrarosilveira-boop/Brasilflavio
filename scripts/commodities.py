@@ -95,9 +95,10 @@ def conab(r):
     for l in baixar(CONAB, codificacao="latin1").splitlines()[1:]:
         c = [x.strip() for x in l.split(";")]
         q.setdefault(c[0].capitalize(), []).append([c[2], *[round(n(x) / 1000, 3) for x in c[3:9]]])
-    r["conab"] = {k: sorted(v)[-6:] for k, v in q.items()}
-    if len(r["conab"]) < 4:
+    q = {k: sorted(v)[-6:] for k, v in q.items()}
+    if len(q) < 4:
         raise RuntimeError("tabela da Conab incompleta")
+    r["conab"] = q
     return "safra " + max(v[-1][0] for v in r["conab"].values())
 
 
@@ -117,9 +118,9 @@ def safra(r):
         q = junta.setdefault(n, [0, 0])
         q[0] += v
         q[1] += y.get(k, 0)
-    r["safra"] = {"mes": f"{m[:4]}-{m[4:]}", "itens": {k: v for k, v in junta.items() if v[0]}}
     if len(junta) < 15:
         raise RuntimeError("safra do IBGE incompleta")
+    r["safra"] = {"mes": f"{m[:4]}-{m[4:]}", "itens": {k: v for k, v in junta.items() if v[0]}}
     return "estimativa de " + r["safra"]["mes"]
 
 
@@ -154,17 +155,23 @@ def petroleo(r):
     return f"até {o['ate']}"
 
 
-def energia(r):
+def ler_energia(t):
+    """{fonte: {ano, paises: {ISO: [produção, consumo]}, br}}. Quem só consome, como o Japão, vem sem produção: fica null, não zero."""
     ids = set(NOMES_EN.values())
-    t = csv.DictReader(io.StringIO(baixar(OWID, espera=120)))
     q = {}
     for x in t:
         iso = x["iso_code"] or ("MUNDO" if x["country"] == "World" else "")
         if iso in ids | {"MUNDO"} and x["year"] >= "2010":
             for k, n in (("petroleo", "oil"), ("gas", "gas"), ("carvao", "coal")):
-                if x[n + "_production"]:
-                    q.setdefault(k, {}).setdefault(x["year"], {})[iso] = [round(float(x[n + c] or 0) / TWH_MTEP, 2) for c in ("_production", "_consumption")]
-    r["energia"] = {k: {"ano": (a := max(y for y in v if len(v[y]) > 15)), "paises": v[a], "br": {y: v[y].get("BRA") for y in sorted(v)}} for k, v in q.items()}
+                par = [round(float(x[n + c]) / TWH_MTEP, 2) if x[n + c] else None for c in ("_production", "_consumption")]
+                if par != [None, None]:
+                    q.setdefault(k, {}).setdefault(x["year"], {})[iso] = par
+    cheio = lambda p: sum(z[0] is not None for z in p.values()) > 15
+    return {k: {"ano": (a := max(y for y in v if cheio(v[y]))), "paises": v[a], "br": {y: v[y].get("BRA") for y in sorted(v)}} for k, v in q.items()}
+
+
+def energia(r):
+    r["energia"] = ler_energia(csv.DictReader(io.StringIO(baixar(OWID, espera=120))))
     return "ano " + r["energia"]["petroleo"]["ano"]
 
 

@@ -74,7 +74,7 @@ def pessoas(r):
     s["valor"] = {m: v for m, v in s["valor"].items() if not "2020-04" <= m <= "2023-02"}
     if s["familias"][max(s["familias"])] < 5e6:
         raise RuntimeError("total de famílias fora do normal")
-    r["serie"], ufs = s, {}
+    ufs = {}
     for k, ks in (("familias", ("familias", "pessoas", "valor")), ("bpc", ("bpc", "bpc_valor")), ("cadastro", ("cadastro", "cadastro_pessoas", "cadastro_baixa"))):
         m = max(s[k])
         ms = [m, f"{int(m[:4]) - 1}{m[4:]}"]
@@ -85,7 +85,7 @@ def pessoas(r):
             ufs[x] = {"mes": m, "v": {u: [round(q[y.replace("-", "")][u][x]) for y in ms] for u in sorted(q[m.replace("-", "")])}}
         if len(ufs[k]["v"]) != 27:
             raise RuntimeError(f"{k}: {len(ufs[k]['v'])} estados")
-    r["ufs"] = ufs
+    r["serie"], r["ufs"] = s, ufs  # juntos, para o mês do país e o dos estados nunca se separarem
     return "até " + max(s["familias"])
 
 

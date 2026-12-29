@@ -219,6 +219,38 @@ class Novas(unittest.TestCase):
         self.assertEqual(p.ler_familias_gas("15.000.906 famílias beneficiárias no Brasil em dezembro de 2026 / 4.788 municípios"), {"mes": "2026-12", "familias": 15000906})
         self.assertIsNone(p.ler_familias_gas("cerca de 15 milhões de famílias"))
 
+    def test_energia_guarda_quem_so_consome(self):
+        import commodities as c
+        l = [{"iso_code": i, "country": i, "year": "2024", "oil_production": "1163", "oil_consumption": "1163", "gas_production": "", "gas_consumption": "", "coal_production": "", "coal_consumption": ""} for i in list(dict.fromkeys(c.NOMES_EN.values()))[:20]]
+        l[0] |= {"oil_production": ""}
+        p = c.ler_energia(l)["petroleo"]["paises"][l[0]["iso_code"]]
+        self.assertIsNone(p[0])
+        self.assertGreater(p[1], 0)
+
+    def test_portal_recusado_avisa_e_nao_grava_vazio(self):
+        import time
+        import urllib.error
+        from unittest import mock
+        import programas as p
+        nega = mock.Mock(side_effect=urllib.error.HTTPError("u", 403, "x", {}, None))
+        with mock.patch.object(p, "abrir", nega):
+            r = {"pe_de_meia": {"2026-05": {"SP": [1, 1.0]}, "2026-06": {"SP": [1, 1.0]}}}
+            with self.assertRaisesRegex(RuntimeError, "recusou"):
+                p.portal(r, "pe_de_meia", time.time() + 60)
+            self.assertEqual(len(r["pe_de_meia"]), 2)
+            vazio = {}
+            with self.assertRaises(RuntimeError):
+                p.portal(vazio, "pe_de_meia", time.time() + 60)
+            self.assertNotIn("pe_de_meia", vazio)
+
+    def test_conab_vazia_mantem_a_anterior(self):
+        from unittest import mock
+        import commodities as c
+        r = {"conab": {"Soja": [1]}}
+        with mock.patch.object(c, "baixar", return_value="cabecalho\n"), self.assertRaises(RuntimeError):
+            c.conab(r)
+        self.assertEqual(r, {"conab": {"Soja": [1]}})
+
     def test_programas_casas_sem_canceladas(self):
         import programas as p
         f = [{"num_ano_financiamento": "2025", "qtd_uh_financiadas": "1.200", "vlr_financiamento": "2.000.000,5", "vlr_subsidio": "500.000", "txt_uf": "SP"}]
