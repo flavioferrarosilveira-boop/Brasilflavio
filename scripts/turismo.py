@@ -1,5 +1,6 @@
 """Turismo: chegadas de estrangeiros (Ministério do Turismo e Polícia Federal), gastos em viagens (Banco Central) e viagens dentro do país (IBGE)."""
 import csv, io, re, time, unicodedata
+import brasileiros_fora
 from comum import agora, baixar, baixar_json, gravar, ler, numero
 
 CATALOGO = "https://dados.turismo.gov.br/api/3/action/package_show?id=chegada-de-turistas-internacionais"
@@ -103,5 +104,9 @@ def coletar(sgs, baixar_ibge, status):
     tenta("Banco Central: gastos em viagens internacionais", viagens)
     tenta("IBGE: atividades turísticas", atividade)
     tenta("IBGE: viagens dentro do país", dentro)
+    fora = r.setdefault("fora", {})
+    tenta("ANAC: voos do Brasil para o exterior", lambda: brasileiros_fora.voos(fora))
+    tenta("OCDE: gasto dos brasileiros por país", lambda: brasileiros_fora.ocde(fora))
+    tenta("Banco Central: motivo dos gastos no exterior", lambda: brasileiros_fora.motivos(sgs, fora))
     r["gerado_em"] = agora().isoformat(timespec="minutes")
     gravar("turismo.json", r)

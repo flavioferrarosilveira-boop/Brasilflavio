@@ -167,6 +167,16 @@ class Novas(unittest.TestCase):
         self.assertEqual(turismo.ler_chegadas(velho), [(12, "China", "Bahia", "Marítima", 7)])
         self.assertEqual(turismo.somar([(1, "A", "x", "y", 5), (3, "A", "x", "y", 2), (12, "A", "x", "y", 9)], 1, 3), {"A": 7})
 
+    def test_voos_soma_so_embarques_para_fora_e_ignora_mes_incompleto(self):
+        import brasileiros_fora as b
+        l = lambda ano, mes, de, para, cidade, n: ";".join(["X", "X", "B", ano, mes, "", "", "", "", de, "", "", cidade, "", "", para, "", "INTERNACIONAL", "R", n, "1"])
+        d = b.somar_voos("\n".join([l("2025", "1", "BRASIL", "QATAR", "DOHA", "99"), l("2025", "2", "BRASIL", "QATAR", "DOHA", "99"), l("2026", "1", "BRASIL", "ESTADOS UNIDOS DA AMÉRICA", "NEW YORK, NEW YORK", "9"),
+                                    l("2026", "2", "BRASIL", "QATAR", "DOHA", "9"), l("2026", "1", "QATAR", "BRASIL", "GUARULHOS", "50")]))
+        self.assertEqual(d["2026"]["paises"]["Estados Unidos"][0], 10)
+        self.assertEqual(list(d["2026"]["cidades"]), ["Nova York (Estados Unidos)", "Doha (Catar)"])
+        self.assertEqual(sum(d["2026"]["meses"].values()), 20)
+        self.assertEqual(b.ultimo_mes(d), ("2026", 1))
+
     def test_brics_tem_onze_membros_e_dez_parceiros(self):
         import brics
         self.assertEqual((len(brics.MEMBROS), len(brics.PARCEIROS), len(brics.TODOS)), (11, 10, 21))
