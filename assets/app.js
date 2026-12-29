@@ -739,7 +739,7 @@ function desenhar(topo = true) {
 }
 addEventListener("hashchange", () => desenhar());
 (async () => {
-  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "inflacao", "caged", "setores", "gastos", "contas", "pobreza", "mercado", "assembleias", "brics", "moeda", "turismo", "ramos", "seguranca", "mapa", "atividades68"].map(async n => {
+  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "inflacao", "caged", "setores", "gastos", "contas", "pobreza", "mercado", "assembleias", "brics", "moeda", "turismo", "ramos", "seguranca", "prefeituras", "mapa", "atividades68"].map(async n => {
     try { const r = await fetch(`${["mapa", "atividades68"].includes(n) ? "assets" : "data"}/${n}.json`, { cache: "no-cache" }); if (r.ok) D[n] = await r.json(); } catch { /* a tela avisa que falta o dado */ }
   }));
   const g = D.status?.gerado_em;

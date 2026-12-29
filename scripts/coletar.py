@@ -8,6 +8,7 @@ import assembleias, atos, avaliacao, caged, contas, gastos, inflacao, mercado, p
 import municipios
 import ramos
 import seguranca
+import prefeituras
 from comum import agora, baixar, baixar_json, com_prazo, gravar, ler, numero, fmi
 from config import SGS, IBGE, UFS, IBGE_UF, FOCUS, FMI, BM, PAISES, G20, UE, SECOES
 
@@ -378,6 +379,7 @@ def main():
                             ("Setores em detalhe", lambda: ramos.coletar(sgs, baixar_ibge, status)),
                             ("Municípios", lambda: municipios.coletar(baixar_ibge, status)),
                             ("Segurança", lambda: seguranca.coletar(status)),
+                            ("Segurança nas prefeituras", lambda: prefeituras.coletar(status)),
                             ("Turismo", lambda: turismo.coletar(sgs, baixar_ibge, status)),
                             ("Assembleias estaduais", lambda: assembleias.coletar(status)),
                             ("B3 e Tesouro: Bolsa e risco do país", lambda: mercado.coletar(status)),

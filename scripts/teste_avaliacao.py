@@ -168,6 +168,15 @@ class Novas(unittest.TestCase):
         self.assertEqual(r["Homicídio doloso"]["SP"]["2026-01"][0], 7)
         self.assertEqual(c, {("SP", "EMBU & CIA"): {"2026-01": 7.0}})
 
+    def test_prefeituras_le_contas_e_escolhe_lote(self):
+        import prefeituras as p
+        c = lambda conta, v, col="Despesas Liquidadas": {"conta": conta, "coluna": col, "valor": v}
+        itens = [c("06 - Segurança Pública", 9e6, "Despesas Empenhadas"), c("Despesas Exceto Intraorçamentárias", 100e6), c("06 - Segurança Pública", 5e6), c("06.181 - Policiamento", 3e6),
+                 c("Despesas Intraorçamentárias", 2e6), c("06.182 - Defesa Civil", 1e6)]
+        self.assertEqual(p.ler_dca(itens), [5, 100, 3, 0])
+        self.assertIsNone(p.ler_dca([]))
+        self.assertEqual(p.do_dia(["a", "b", "c", "d"], {"a": 1, "b": 1, "c": 1}, 1, 2), ["d", "c"])
+
     def test_seguranca_tira_peso_digitado_errado(self):
         import seguranca as s
         m = {"2026": {"cocaina": {"GO": [100, 498776], "SP": [8000, 6000]}}}
