@@ -132,6 +132,9 @@ class Testes(unittest.TestCase):
         p = """(152 itens)<div onclick='onCardClick("/Legislativo/DetalhesProposicao?IdProposicao=9&tipo=X")' class='card-proposicao'><h3 style="a">DEP. JOSÉ DA SILVA</h3><span>PROJETO DE LEI ORDIN&#193;RIA N&#186; 7/2026, DE 03/12/2026</span><p>Altera a Lei do ICMS.</p></div>"""
         total, vistos, r = assembleias.ler_para(p)
         self.assertEqual((total, vistos, r[0]["data"], r[0]["titulo"], r[0]["autor"]), (152, 1, "2026-12-03", "Projeto de lei 7/2026", "José da Silva"))
+        p = """<strong>82</strong> proposição(ões)<td>30/09/2026</td> <td> Projeto de Lei Ordinária nº 0040/26-GEA</td> <td>Poder Executivo</td><td>Estima a receita e fixa a despesa.</td><td> <a href="https://elegis.al.ap.leg.br/portal/proposicao/7" class="x">"""
+        total, vistos, r = assembleias.ler_amapa(p, "1")
+        self.assertEqual((total, vistos, r[0]["data"], r[0]["titulo"], r[0]["autor"]), (82, 1, "2026-09-30", "Projeto de lei 0040/26-GEA", "Poder Executivo"))
         t = "LEITURA DE MENSAGENS N.º:127/2026 - Autoria do Poder Executivo - Projeto de Lei oriundo da Mensagem n.º 9.622/2026 – Altera a Lei Orçamentária para o exercício de 2026.128/2026 - Autoria do Poder Executivo - Projeto de Lei oriundo da Mensagem n.º 9.623/2026 – Declara algo.LEITURA DE REQUERIMENTOS:Projeto de Lei n.º 1/2026"
         r = assembleias.ler_ceara(t, "2026-12-22", "431")
         self.assertEqual((len(r), r[0]["resumo"], r[0]["autor"], r[1]), (2, "Altera a Lei Orçamentária para o exercício de 2026.", "Poder Executivo", None))

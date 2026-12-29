@@ -307,6 +307,54 @@ def para(corte):
     return sum(max(0, v) for v in lidas.values()) - len(faltam), list(projetos.values()), {"periodos": lidas, "faltam": faltam, "avulsos": avulsos} | aviso
 
 
+TIPOS_AP = {"1": "Projeto de lei", "2": "Projeto de lei complementar", "4": "Proposta de emenda à Constituição"}
+
+
+def ler_amapa(pagina, tipo):
+    """(total da pesquisa, itens mostrados, [projetos com tema econômico])"""
+    total = re.search(r"<strong>(\d+)</strong> proposi", pagina)
+    itens = re.findall(r"<td>(\d\d)/(\d\d)/(\d{4})</td>\s*<td>[^<]*nº ([\w/-]+)\s*</td>\s*<td>(.*?)</td>\s*<td>(.*?)</td>\s*<td>\s*<a href=\"(https://elegis\.al\.ap\.leg\.br/portal/proposicao/\d+)\"", html.unescape(pagina), re.S)
+    r = [montar(f"{tipo}-{num}", f"{a}-{m}-{d}", f"{TIPOS_AP[tipo]} {num}", sem_marcas(ementa), None, elo, (nome_proprio(sem_marcas(autor)) if autor.isupper() else sem_marcas(autor))[:120] or None) for d, m, a, num, autor, ementa, elo in itens]
+    return int(total[1]) if total else None, len(itens), [x for x in r if x]
+
+
+def amapa(corte):
+    lidos, r = 0, []
+    for tipo in TIPOS_AP:
+        vistos = 0
+        for n in range(1, 11):
+            total, itens, projetos = ler_amapa(baixar(f"https://elegis.al.ap.leg.br/portal/proposicoes?tipo_proposicao={tipo}&data_inicio={corte}&data_fim={agora().date()}&page={n}", tentativas=2, espera=25), tipo)
+            if total is None:
+                raise RuntimeError("a página mudou de formato")
+            vistos += itens
+            r += projetos
+            if vistos >= total or not itens:
+                break
+        if vistos < total:
+            raise RuntimeError(f"só {vistos} de {total} projetos lidos")
+        lidos += vistos
+    return lidos, r
+
+
+TIPOS_RN = {1: "Projeto de lei", 2: "Projeto de lei complementar", 7: "Proposta de emenda à Constituição"}
+
+
+def rio_grande_do_norte(corte):
+    lidos, r = 0, []
+    for tipo, nome in TIPOS_RN.items():
+        for n in range(20):
+            d = baixar_json(f"https://api-transparencialegislativa.al.rn.leg.br/elegis-api-transp-legislativa/processo?pagina={n}&tamanhoPagina=50&tipoPropositura={tipo}&dataInicio={corte}", tentativas=2, espera=30)
+            for x in d["dados"]:
+                p, lei = x["propositura"], x.get("informacaoLei")
+                autor = re.sub(r"^DEP\. ", "", (x.get("iniciativa") or {}).get("descricao") or "")
+                r.append(montar(f"{p['tipo']['sigla']}{p['numero']}-{p['ano']}", x["dataEntrada"][:10], f"{nome} {p['numero']}/{p['ano']}", re.sub(r"\s+", " ", x["ementa"] or ""),
+                                f"Virou lei: {lei}" if lei else None, f"https://transparencialegislativa.al.rn.leg.br/projeto/{x['id']}", nome_proprio(autor)[:120] or None))
+            lidos += len(d["dados"])
+            if len(d["dados"]) < 50:
+                break
+    return lidos, [x for x in r if x]
+
+
 def pernambuco(corte):
     lidos, r = 0, []
     for p in ET.fromstring(baixar(f"https://dadosabertos.alepe.pe.gov.br/api/v1/proposicoes/projetos/?ano={agora().year}", tentativas=2, espera=25).encode()):
@@ -321,7 +369,7 @@ def pernambuco(corte):
 
 
 PRAZO = 100  # segundos para todas as assembleias
-FONTES = {**{uf: (lambda c, s=s: sapl(s, c)) for uf, s in SAPL.items()}, "DF": distrito_federal, "MG": minas_gerais, "CE": ceara, "PA": para, "RJ": rio_de_janeiro, "SC": santa_catarina, "SP": sao_paulo, "PE": pernambuco}
+FONTES = {**{uf: (lambda c, s=s: sapl(s, c)) for uf, s in SAPL.items()}, "DF": distrito_federal, "MG": minas_gerais, "CE": ceara, "AP": amapa, "PA": para, "RN": rio_grande_do_norte, "RJ": rio_de_janeiro, "SC": santa_catarina, "SP": sao_paulo, "PE": pernambuco}
 
 
 def coletar(status):
