@@ -177,6 +177,30 @@ class Novas(unittest.TestCase):
         self.assertIsNone(p.ler_dca([]))
         self.assertEqual(p.do_dia(["a", "b", "c", "d"], {"a": 1, "b": 1, "c": 1}, 1, 2), ["d", "c"])
 
+    def test_social_le_tabela_do_tesouro(self):
+        import social
+        nomes = ["4.1.1 Benefícios Previdenciários - Urbano 3/", "4.1.2 Benefícios Previdenciários - Rural 3/", "4.3.01.1 Abono", "4.3.01.2 Seguro Desemprego", "4.3.01.2.1 d/q Seguro Defeso",
+                 "4.3.05  Benefícios de Prestação Continuada da LOAS/RMV", "4.4.1.2 Bolsa Família e Auxílio Brasil", "4.4.2.8 Assistência Social", "4. DESPESA TOTAL 2/"]
+        linhas = [{"A": "Discriminação", "B": "46266", "C": "46296"}] + [{"A": n, "B": "1.5", "C": str(i)} for i, n in enumerate(nomes)]
+        r = social.ler_rtn(linhas)
+        self.assertEqual(r["bolsa"], {"2026-09": 1.5, "2026-10": 6})
+        with self.assertRaises(RuntimeError):
+            social.ler_rtn(linhas[:-1])
+
+    def test_commodities_uniao_europeia_nao_conta_duas_vezes(self):
+        import commodities as c
+        from datetime import date
+        self.assertEqual([c.ano_base(date(2026, 12, 1), True), c.ano_base(date(2027, 3, 1), True), c.ano_base(date(2027, 8, 1), True), c.ano_base(date(2027, 3, 1), False)], [2025, 2025, 2026, 2026])
+        x = lambda p, pais, a, v: {"Commodity_Description": p, "Market_Year": "2025", "Country_Name": pais, "Attribute_Description": a, "Value": str(v)}
+        l = [x(v[0], "Brazil", "Production", 1000) for v in c.AGRO.values()] + [x("Corn", "European Union", "Production", 3000), x("Corn", "France", "Production", 2000), x("Corn", "Brazil", "FSI Consumption", 400)]
+        r = c.ler_psd(l, date(2026, 12, 1))["milho"]
+        self.assertEqual((r["mundo"][0], r["posto"][0], r["br"]["2025"][4]), (4, 2, .4))
+
+    def test_commodities_comercio_usa_codigo_mais_longo(self):
+        import commodities as c
+        v = c.ler_comercio([{"subHeadingCode": k, "metricFOB": "2e6", "metricKG": "1e6"} for k in ("720293", "720241", "310420", "120190")])
+        self.assertEqual((v["niobio"], v["potassio"], v["soja"], v["total"], v["aco"]), ([2, 1], [2, 1], [2, 1], [8, 4], [0, 0]))
+
     def test_seguranca_tira_peso_digitado_errado(self):
         import seguranca as s
         m = {"2026": {"cocaina": {"GO": [100, 498776], "SP": [8000, 6000]}}}
