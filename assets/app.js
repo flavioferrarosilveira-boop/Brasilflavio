@@ -664,7 +664,7 @@ function assembleias() {
   const temas = [...new Set(P.map(p => p.tema))].sort((a, b) => a.localeCompare(b)).map(t => [t, t]);
   return [tit, h("p", {}, `Projetos apresentados nos últimos ${D.assembleias.dias} dias que mexem com a economia, em ${ufs.length} dos 27 estados: ${ufs.map(nome).join(", ").replace(/, ([^,]*)$/, " e $1")}.`),
     parados.length > 0 && h("p", {}, h("b", {}, "Atenção: "), `sem leitura nova há mais de 3 dias em ${parados.map(k => `${nome(k)} (última em ${dt(X[k].lido_em)})`).join(", ")}.`),
-    ...ufs.filter(k => X[k].parcial).map(k => h("p", { class: "fraco" }, h("b", {}, `${nome(k)}: lista parcial. `), "O site da assembleia só libera os projetos mais recentes. O painel guarda o que já leu e soma a cada dia; alguns podem faltar.")),
+    ...ufs.filter(k => X[k].parcial).map(k => h("p", { class: "fraco" }, h("b", {}, `${nome(k)}: lista parcial. `), X[k].parcial)),
     h("p", { class: "fraco" }, "Só entram as assembleias que publicam os projetos em um formato que o painel consegue ler. O tema é apontado automaticamente por palavras-chave e pode errar."),
     h("div", { class: "filtros" }, seletor("Estado", [["", "Todos"], ...ufs.map(k => [k, nome(k)])], asUf, v => { asUf = v; lista(); }), seletor("Tema", [["", "Todos os temas"], ...temas], asTema, v => { asTema = v; lista(); }),
       h("label", {}, "Buscar", h("input", { type: "search", value: asBusca, placeholder: "ex.: ICMS", oninput: e => { asBusca = e.target.value; lista(); } }))), alvo,
@@ -705,7 +705,7 @@ function fontes() {
     h("p", {}, "A nota mede direção, não nível: um país com dívida alta pode ter nota boa se a dívida estiver caindo. O dólar e as importações aparecem sem julgamento, porque subir pode ser bom ou ruim. Valores marcados como corrigidos pela inflação usam o IPCA."),
     p.length ? tabela(["Indicador", "Peso", "Melhora quando", "Estável se variar menos de"], p.map(x => [x.nome, String(x.peso), x.bom > 0 ? "sobe" : x.bom < 0 ? "cai" : "–", x.comp ? nf(x.comp.limiar, 1) + (x.comp.unidade_variacao === "%" ? "%" : " p.p.") : "–"])) : null,
     h("h2", {}, "Limites"), h("p", {}, "O painel é atualizado duas vezes por dia, mas cada indicador só muda quando o órgão divulga: o dólar é diário, a inflação é mensal, o PIB é trimestral e o PIB dos estados sai com cerca de dois anos de atraso."),
-    h("h2", {}, "O que ainda não está aqui"), h("ul", {}, ["Projetos das assembleias de 18 estados"].map(t => h("li", {}, t))),
+    h("h2", {}, "O que ainda não está aqui"), h("ul", {}, ["Projetos das assembleias de 16 estados"].map(t => h("li", {}, t))),
     h("h2", {}, "Situação da última coleta"), h("p", { class: "fraco" }, f.length ? `${f.length - ruins.length} de ${f.length} coletas funcionaram. Quando uma fonte falha, o painel mantém o último dado válido.` : "Nenhuma coleta registrada."),
     f.length ? tabela(["Fonte", "Situação", "Detalhe"], [...ruins, ...f.filter(x => x.ok)].map(x => [x.fonte, h("span", { class: "sinal " + (x.ok ? "melhor" : "pior") }, x.ok ? "✓ certa" : "✕ falhou"), x.detalhe.length > 70 ? x.detalhe.slice(0, 70) + "…" : x.detalhe])) : null];
 }

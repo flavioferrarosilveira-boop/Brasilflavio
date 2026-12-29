@@ -1,5 +1,5 @@
 """Projetos de lei com tema econômico nas assembleias estaduais que publicam dados legíveis por máquina."""
-import html, json, re, urllib.request
+import html, json, re, time, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import timedelta
 from atos import _curto, classificar, limpo
@@ -139,7 +139,85 @@ def rio_de_janeiro(corte):
             projetos.pop(k, None)
             if p:
                 projetos[k] = p
-    return len(vistos), list(projetos.values()), {"parcial": True, "vistos": vistos}
+    return len(vistos), list(projetos.values()), {"parcial": "O site da assembleia só libera os projetos mais recentes. O painel guarda o que já leu e soma a cada dia; alguns podem faltar.", "vistos": vistos}
+
+
+def sem_marcas(t):
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", t))).strip()
+
+
+TIPOS_SC = {"PL.": "Projeto de lei", "PLC": "Projeto de lei complementar", "PEC": "Proposta de emenda à Constituição", "MPV": "Medida provisória"}
+
+
+def ler_santa_catarina(pagina):
+    """[(tipo, projeto ou None)] de uma página da consulta do e-Legis."""
+    r = []
+    for c in pagina.split('<h4 class="card-title">')[1:]:
+        elo, tipo, num, ano = re.search(r'href="/proposicoes/(\w+)">\s*([A-Z.]+)/(\d+)/(\d{4})', c).groups()
+        campo = lambda n: (lambda m: sem_marcas(m[1]) if m else "")(re.search(rf'{n}</div>\s*<div class="col-lg-10">(.*?)</div>', c, re.S))
+        data = "-".join(reversed(campo("Entrada").split("/")))
+        r.append((tipo, tipo in TIPOS_SC and montar(f"{tipo}{num}-{ano}", data, f"{TIPOS_SC[tipo]} {int(num)}/{ano}", sem_marcas(re.search(r"<p[^>]*>(.*?)</p>", c, re.S)[1]), campo("Situação atual") or None,
+                                                       f"https://portalelegis.alesc.sc.gov.br/proposicoes/{elo}", campo("Autoria")[:120] or None) or None))
+    return r
+
+
+def santa_catarina(corte):
+    lidos, r = 0, []
+    for n in range(1, 61):
+        t = baixar(f"https://portalelegis.alesc.sc.gov.br/proposicoes/processo-legislativo?inicio={corte}&fim={agora().date()}&page={n}", tentativas=2, espera=25)
+        itens = [p for tipo, p in ler_santa_catarina(t) if tipo in TIPOS_SC]
+        lidos += len(itens)
+        r += itens
+        fim = re.search(r"Exibindo \d+ - ([\d.]+) de ([\d.]+)", t)
+        if not fim or fim[1] == fim[2]:
+            break
+    return lidos, [x for x in r if x]
+
+
+SECOES_CE = (("PROPOSTA", "Proposta de emenda à Constituição"), ("COMPLEMENTAR", "Projeto de lei complementar"), ("MENSAGE", "Projeto de lei"), ("DE LEI", "Projeto de lei"))
+
+
+def ler_ceara(texto, data, sessao):
+    """[projeto ou None] do expediente de uma sessão: 'LEITURA DE ... N.º:12/2026 - Autoria do ... - ementa.13/2026 - ...'"""
+    r = []
+    for secao, corpo in re.findall(r"LEITURA D[EAO]S? ([^:]{3,80}):(.*?)(?=LEITURA D[EAO]S? |$)", texto, re.S):
+        tipo = next((t for k, t in SECOES_CE if k in secao), None)
+        if not tipo:
+            continue
+        for num, ano, resto in re.findall(r"(?<!\d)(\d{1,4})/(20\d\d)\s*[-–]\s*Autoria\s+(.*?)(?=(?<!\d)\d{1,4}/20\d\d\s*[-–]\s*Autoria|$)", corpo, re.S):
+            autor, _, ementa = re.sub(r"\s+", " ", resto).strip(' "').partition(" - ")
+            ementa = re.sub(r"^(?:Projeto de Lei(?: Complementar)? )?oriund[oa] da Mensagem n\.?º ?[\d./]+\s*[-–]\s*", "", ementa, flags=re.I)
+            autor = re.sub(r"^d[aeo]s? ", "", autor, flags=re.I)
+            mensagem = "MENSAGE" in secao
+            r.append(montar(f"{secao[:3]}{'M' if mensagem else ''}{tipo[-4:]}{num}-{ano}", data, f"{tipo} {num}/{ano}" + (" (enviado por mensagem)" if mensagem else ""), ementa, None,
+                            f"https://www.al.ce.gov.br/legislativo/expediente-texto/{sessao}", (nome_proprio(autor) if autor.isupper() else autor)[:120] or None))
+    return r
+
+
+def ceara(corte):
+    """Lê o expediente de cada sessão uma vez só e guarda; nas coletas seguintes entram apenas as sessões novas."""
+    antes = (ler("assembleias.json", {}) or {}).get("estados", {}).get("CE", {})
+    sessoes = {k: v for k, v in antes.get("sessoes", {}).items() if v[0] >= corte}
+    projetos = {p["id"]: p for p in antes.get("projetos", []) if p["data"] >= corte}
+    indice = baixar("https://www.al.ce.gov.br/legislativo/expediente-historico", tentativas=2, espera=25)
+    todas = [(k, "-".join(reversed(d.split("/")))) for k, d in re.findall(r'historico-csv/(\d+)" aria-label="[^"]*?(\d\d/\d\d/\d{4})', indice)]
+    if not todas:
+        raise RuntimeError("lista de sessões vazia")
+    comeco = time.monotonic()
+    for k, data in todas:
+        if data < corte or k in sessoes or time.monotonic() - comeco > 70:
+            continue
+        try:
+            itens = ler_ceara(baixar(f"https://www.al.ce.gov.br/legislativo/expediente-historico-csv/{k}", tentativas=1, espera=20), data, k)
+        except RuntimeError:  # o site corta quem pede demais: guarda o que veio e continua na próxima coleta
+            break
+        sessoes[k] = [data, len(itens)]
+        projetos.update((p["id"], p) for p in itens if p)
+        time.sleep(2)
+    falta = any(d >= corte and k not in sessoes for k, d in todas)
+    if not sessoes:
+        raise RuntimeError("nenhuma sessão lida")
+    return sum(n for _, n in sessoes.values()), list(projetos.values()), {"sessoes": sessoes} | ({"parcial": "O painel ainda está lendo as sessões mais antigas; a lista se completa nos próximos dias."} if falta else {})
 
 
 def pernambuco(corte):
@@ -156,7 +234,7 @@ def pernambuco(corte):
 
 
 PRAZO = 100  # segundos para todas as assembleias
-FONTES = {**{uf: (lambda c, s=s: sapl(s, c)) for uf, s in SAPL.items()}, "DF": distrito_federal, "MG": minas_gerais, "RJ": rio_de_janeiro, "SP": sao_paulo, "PE": pernambuco}
+FONTES = {**{uf: (lambda c, s=s: sapl(s, c)) for uf, s in SAPL.items()}, "DF": distrito_federal, "MG": minas_gerais, "CE": ceara, "RJ": rio_de_janeiro, "SC": santa_catarina, "SP": sao_paulo, "PE": pernambuco}
 
 
 def coletar(status):

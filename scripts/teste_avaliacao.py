@@ -129,6 +129,9 @@ class Testes(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "fora do ar"):
             comum.baixar("https://fora.exemplo/x")
         self.assertEqual(assembleias.com_prazo(lambda k: time.sleep(5) if k == "lento" else k, ["lento", "ok"], 0.2), {"ok": "ok"})
+        t = "LEITURA DE MENSAGENS N.º:127/2026 - Autoria do Poder Executivo - Projeto de Lei oriundo da Mensagem n.º 9.622/2026 – Altera a Lei Orçamentária para o exercício de 2026.128/2026 - Autoria do Poder Executivo - Projeto de Lei oriundo da Mensagem n.º 9.623/2026 – Declara algo.LEITURA DE REQUERIMENTOS:Projeto de Lei n.º 1/2026"
+        r = assembleias.ler_ceara(t, "2026-12-22", "431")
+        self.assertEqual((len(r), r[0]["resumo"], r[0]["autor"], r[1]), (2, "Altera a Lei Orçamentária para o exercício de 2026.", "Poder Executivo", None))
         linha = '<tr valign="top"><td><a href="/scpro2327.nsf/a/b?OpenDocument">21/2026</a></td><td></td><td>ESTIMA A RECEITA E FIXA A DESPESA DO ESTADO. =&gt; 20260308378</td><td>09/30/2026</td><td>PODER EXECUTIVO</td></tr>'
         r = assembleias.ler_rio(linha + linha.replace("0308378", "0800018"), "2026-09-01")
         self.assertEqual([(k, d, p["titulo"], p["autor"]) for k, (d, p) in r.items()], [("20260308378", "2026-09-30", "Projeto de lei 8378/2026", "Poder Executivo")])
