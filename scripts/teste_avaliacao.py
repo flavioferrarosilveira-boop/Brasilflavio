@@ -251,6 +251,28 @@ class Novas(unittest.TestCase):
             c.conab(r)
         self.assertEqual(r, {"conab": {"Soja": [1]}})
 
+    def test_lista_do_nobel_completa(self):
+        import json
+        import pathlib
+        import re
+        import economistas as e
+        js = (pathlib.Path(__file__).parent.parent / "assets/nobel.js").read_text()
+        l = {int(a): json.loads(n) for a, n in re.findall(r"^\[(\d{4}), (\[.*?\]), ", js, re.M)}
+        self.assertEqual(list(l), list(range(1969, 2027)))
+        tam = [len(n) for n in l.values()]  # totais publicados pela Fundação Nobel
+        self.assertEqual((sum(tam), tam.count(1), tam.count(2), tam.count(3)), (101, 26, 21, 11))
+        self.assertEqual(len({x for n in l.values() for x in n}), 101)
+        with self.assertRaises(RuntimeError):
+            e.ler_nobel({"nobelPrizes": []})
+
+    def test_salario_por_sexo(self):
+        import economistas as e
+        t = {f"20250{i}": str(100 * i) for i in range(1, 6)}
+        x = lambda c, s: {"classificacoes": [{"categoria": {c: ""}}], "series": [{"serie": s}]}
+        r = e.ler_salario([{"resultados": [x("4", t | {"202506": "9"}), x("5", t | {"202506": "..."})]}])
+        self.assertEqual(r["202505"], [500, 500])
+        self.assertNotIn("202506", r)
+
     def test_programas_casas_sem_canceladas(self):
         import programas as p
         f = [{"num_ano_financiamento": "2025", "qtd_uh_financiadas": "1.200", "vlr_financiamento": "2.000.000,5", "vlr_subsidio": "500.000", "txt_uf": "SP"}]

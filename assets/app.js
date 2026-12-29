@@ -1,6 +1,6 @@
 "use strict";
 const D = {}, ABAS = [["resumo", "Visão geral"], ["inflacao", "Inflação"], ["emprego", "Emprego"], ["setores", "Setores"], ["gastos", "Gasto do governo"], ["contas", "Contas dos estados"], ["pobreza", "Pobreza e fome"], ["mercado", "Bolsa e risco-país"], ["ano", "Este ano × ano anterior"], ["futuro", "Próximos 4 anos"], ["estados", "Estados"], ["municipios", "Municípios"],
-  ["comercio", "Comércio exterior"], ["brics", "BRICS"], ["moeda", "Moeda"], ["turismo", "Turismo"], ["mundo", "Brasil no G20"], ["indicadores", "Indicadores"], ["seguranca", "Segurança"], ["social", "Programas sociais"], ["commodities", "Commodities"], ["relatorio", "Relatório final"]];
+  ["comercio", "Comércio exterior"], ["brics", "BRICS"], ["moeda", "Moeda"], ["turismo", "Turismo"], ["mundo", "Brasil no G20"], ["indicadores", "Indicadores"], ["seguranca", "Segurança"], ["social", "Programas sociais"], ["commodities", "Commodities"], ["relatorio", "Relatório final"], ["economistas", "Economistas"]];
 /* Menu: Visão geral primeiro, o resto em ordem alfabética, e leis e fontes no fim */
 ABAS.splice(1, ABAS.length, ...ABAS.slice(1).sort((a, b) => a[1].localeCompare(b[1], "pt-BR")), ["assembleias", "Leis nos estados"], ["leis", "Leis e atos"], ["fontes", "Fontes"]);
 const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -33,7 +33,7 @@ const seletor = (rot, ops, atual, muda, comBandeira = true) => {
   return h("label", {}, h("span", {}, rot, b), h("select", { onchange: e => { poe(e.target.value); muda(e.target.value); } }, ops.map(([v, t]) => h("option", { value: v, selected: v === atual }, t))));
 };
 
-const SOBRE = { relatorio: "A conclusão de tudo e o que diriam os economistas", social: "Bolsa Família, BPC, quem recebe e quanto custa", commodities: "Produção, consumo, comércio e reservas", seguranca: "Crimes, investimento, presídios e cidades", municipios: "Cidades mais ricas e em alta, por estado", brics: "O peso do Brasil, membros e parceiros", moeda: "O real, a inflação e o dólar", turismo: "Estrangeiros aqui e brasileiros lá fora", assembleias: "Projetos em algumas assembleias", mercado: "Ibovespa, nota de crédito e juros do governo", pobreza: "Quem vive com menos, em cada estado", emprego: "Contratações e demissões com carteira", inflacao: "Alimentos, luz, gasolina e cada produto", setores: "Energia, combustíveis, indústria, campo e serviços", gastos: "Saúde, educação, Previdência e juros", contas: "Dívida, salários, ICMS e investimento", ano: "O que mudou em um ano", futuro: "Projeções até 2030", estados: "Mapa, ricos e pobres", comercio: "Importação e exportação", mundo: "Posição entre os países", indicadores: "Todos os gráficos", leis: "Diário Oficial e Congresso", fontes: "De onde vêm os números" };
+const SOBRE = { economistas: "Smith, Marx, Keynes, austríacos e todos os Nobel", relatorio: "A conclusão de tudo e o que diriam os economistas", social: "Bolsa Família, BPC, quem recebe e quanto custa", commodities: "Produção, consumo, comércio e reservas", seguranca: "Crimes, investimento, presídios e cidades", municipios: "Cidades mais ricas e em alta, por estado", brics: "O peso do Brasil, membros e parceiros", moeda: "O real, a inflação e o dólar", turismo: "Estrangeiros aqui e brasileiros lá fora", assembleias: "Projetos em algumas assembleias", mercado: "Ibovespa, nota de crédito e juros do governo", pobreza: "Quem vive com menos, em cada estado", emprego: "Contratações e demissões com carteira", inflacao: "Alimentos, luz, gasolina e cada produto", setores: "Energia, combustíveis, indústria, campo e serviços", gastos: "Saúde, educação, Previdência e juros", contas: "Dívida, salários, ICMS e investimento", ano: "O que mudou em um ano", futuro: "Projeções até 2030", estados: "Mapa, ricos e pobres", comercio: "Importação e exportação", mundo: "Posição entre os países", indicadores: "Todos os gráficos", leis: "Diário Oficial e Congresso", fontes: "De onde vêm os números" };
 
 /* ---------- Visão geral ---------- */
 function resumo() {
@@ -727,7 +727,7 @@ function fontes() {
     f.length ? tabela(["Fonte", "Situação", "Detalhe"], [...ruins, ...f.filter(x => x.ok)].map(x => [x.fonte, h("span", { class: "sinal " + (x.ok ? "melhor" : "pior") }, x.ok ? "✓ certa" : "✕ falhou"), x.detalhe.length > 70 ? x.detalhe.slice(0, 70) + "…" : x.detalhe])) : null];
 }
 
-const TELAS = { resumo, ano, futuro, estados, municipios, inflacao, emprego, setores, gastos, contas, pobreza, mercado, comercio, brics, moeda, turismo, mundo, indicadores, leis, assembleias, fontes, seguranca, social, commodities, relatorio };
+const TELAS = { resumo, ano, futuro, estados, municipios, inflacao, emprego, setores, gastos, contas, pobreza, mercado, comercio, brics, moeda, turismo, mundo, indicadores, leis, assembleias, fontes, seguranca, social, commodities, relatorio, economistas };
 function desenhar(topo = true) {
   const id = TELAS[location.hash.slice(1)] ? location.hash.slice(1) : "resumo", main = document.getElementById("conteudo"), y = scrollY;
   dica.some();
@@ -741,7 +741,7 @@ function desenhar(topo = true) {
 }
 addEventListener("hashchange", () => desenhar());
 (async () => {
-  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "inflacao", "caged", "setores", "gastos", "contas", "pobreza", "mercado", "assembleias", "brics", "moeda", "turismo", "ramos", "seguranca", "prefeituras", "social", "programas", "commodities", "mapa", "atividades68"].map(async n => {
+  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "inflacao", "caged", "setores", "gastos", "contas", "pobreza", "mercado", "assembleias", "brics", "moeda", "turismo", "ramos", "seguranca", "prefeituras", "social", "economistas", "programas", "commodities", "mapa", "atividades68"].map(async n => {
     try { const r = await fetch(`${["mapa", "atividades68"].includes(n) ? "assets" : "data"}/${n}.json`, { cache: "no-cache" }); if (r.ok) D[n] = await r.json(); } catch { /* a tela avisa que falta o dado */ }
   }));
   for (const k in D.programas) if (!Object.keys(D.programas[k]).length) delete D.programas[k]; /* base vazia vale como ausente */
