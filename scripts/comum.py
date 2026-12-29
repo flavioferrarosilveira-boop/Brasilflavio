@@ -1,5 +1,5 @@
 """Funções compartilhadas: HTTP com novas tentativas, datas e leitura/gravação de JSON."""
-import json, os, threading, time, urllib.request, urllib.error
+import json, os, ssl, threading, time, urllib.request, urllib.error
 from datetime import datetime, timezone, timedelta
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -16,8 +16,13 @@ QUEDAS = {}  # falhas seguidas por servidor nesta coleta
 LIMITE_QUEDAS = 3
 
 
-def baixar(url, corpo=None, tentativas=3, espera=60, codificacao="utf-8"):
-    """Baixa uma URL (POST em JSON quando há corpo) e devolve o texto."""
+def baixar(url, corpo=None, tentativas=3, espera=60, codificacao="utf-8", certificado=None):
+    """Baixa uma URL (POST em JSON quando há corpo) e devolve o texto.
+    `certificado`: intermediário que o site esquece de enviar; a verificação até a raiz continua valendo."""
+    seguro = None
+    if certificado:
+        seguro = ssl.create_default_context()
+        seguro.load_verify_locations(os.path.join(os.path.dirname(__file__), "certificados", certificado))
     dados = json.dumps(corpo).encode() if corpo is not None else None
     cab = {"User-Agent": UA, "Accept": "application/json, text/html;q=0.9, */*;q=0.5"}
     if dados:
@@ -28,7 +33,7 @@ def baixar(url, corpo=None, tentativas=3, espera=60, codificacao="utf-8"):
     for i in range(tentativas):
         try:
             req = urllib.request.Request(url, data=dados, headers=cab)
-            with urllib.request.urlopen(req, timeout=espera) as r:
+            with urllib.request.urlopen(req, timeout=espera, context=seguro) as r:
                 texto = r.read().decode(codificacao, "replace")
             QUEDAS[servidor] = 0
             return texto

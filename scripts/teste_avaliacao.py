@@ -129,6 +129,9 @@ class Testes(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "fora do ar"):
             comum.baixar("https://fora.exemplo/x")
         self.assertEqual(assembleias.com_prazo(lambda k: time.sleep(5) if k == "lento" else k, ["lento", "ok"], 0.2), {"ok": "ok"})
+        linha = '<tr valign="top"><td><a href="/scpro2327.nsf/a/b?OpenDocument">21/2026</a></td><td></td><td>ESTIMA A RECEITA E FIXA A DESPESA DO ESTADO. =&gt; 20260308378</td><td>09/30/2026</td><td>PODER EXECUTIVO</td></tr>'
+        r = assembleias.ler_rio(linha + linha.replace("0308378", "0800018"), "2026-09-01")
+        self.assertEqual([(k, d, p["titulo"], p["autor"]) for k, (d, p) in r.items()], [("20260308378", "2026-09-30", "Projeto de lei 8378/2026", "Poder Executivo")])
         p = {"tipoProjeto": "PROJETO DE LEI", "siglaTipoProjeto": "PL", "numero": "6187", "ano": "2026", "autor": "Governador do Estado\n", "ementa": "Estima as receitas e fixa as despesas do Orçamento Fiscal.", "situacao": "Aguardando sanção", "dataPublicacao": "2026-10-16"}
         self.assertEqual(assembleias.ler_minas([p | {"ementa": "Dá denominação à rodovia que especifica."}], "2026-09-01"), [None])
         r = assembleias.ler_minas([p, p | {"dataPublicacao": "2026-01-01"}], "2026-09-01")

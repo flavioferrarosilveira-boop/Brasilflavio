@@ -1,5 +1,5 @@
 """Projetos de lei com tema econômico nas assembleias estaduais que publicam dados legíveis por máquina."""
-import json, re, urllib.request
+import html, json, re, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import timedelta
 from atos import _curto, classificar, limpo
@@ -9,6 +9,11 @@ DIAS = 120
 SAPL = {"AC": "sapl.al.ac.leg.br", "AL": "sapl.al.al.leg.br", "PB": "sapl3.al.pb.leg.br", "TO": "sapl.al.to.leg.br"}
 PROJETO = re.compile(r"^(projeto de lei|projeto de codigo|proposta de emenda|medida provisoria)")
 FORA = re.compile(r"\b(denomina|denominacao|desafetacao|utilidade publica|comenda|medalha|titulo de cidad|(?:dia|semana|mes) (?:estadual|distrital|do|da|de)|calendario oficial|patrimonio cultural|patrimonio imaterial|doacao)\b")
+
+
+def nome_proprio(t):
+    """MARIA DA SILVA,JOSÉ -> Maria da Silva, José"""
+    return re.sub(r"(?<=\w )(D[aeo]s?|E)(?= )", lambda m: m[0].lower(), re.sub(r",\s*", ", ", t.title()))
 
 
 def montar(id_, data, titulo, ementa, situacao, url, autor=None):
@@ -70,7 +75,7 @@ def sao_paulo(corte):
                 continue
             lidos += 1
             sit = "Virou lei" if p.get("transformadoNorma") else "Vetado" if p.get("houveVeto") else "Em discussão"
-            r.append(montar(p["idProcesso"], p["dtPublicacao"], p["descricao"], p.get("resumo"), sit, f"https://www.al.sp.gov.br/propositura/{p['idProcesso']}", (p.get("autorPrincipal") or "").title() or None))
+            r.append(montar(p["idProcesso"], p["dtPublicacao"], p["descricao"], p.get("resumo"), sit, f"https://www.al.sp.gov.br/propositura/{p['idProcesso']}", nome_proprio(p.get("autorPrincipal") or "") or None))
         if d["last"]:
             break
     return lidos, [x for x in r if x]
@@ -102,6 +107,41 @@ def minas_gerais(corte):
     return lidos, [x for x in r if x]
 
 
+RIO = "https://alerjln1.alerj.rj.gov.br/scpro2327.nsf/"
+LISTAS_RIO = ("6aa55451b1328067832566ec0018d821", "34c4e2da9b17c0d3832566ec0018d830", "18c1dd68f96be3e7832566ec0018d833")  # mensagens do governador, leis complementares, projetos de lei
+TIPOS_RIO = {"01": "Proposta de emenda à Constituição", "02": "Projeto de lei complementar", "03": "Projeto de lei"}
+
+
+def ler_rio(pagina, corte):
+    """{número: (data, projeto ou None)} de uma lista da Alerj. O número vem como 2026 03 08684: ano, tipo, sequência."""
+    r = {}
+    for linha in re.findall(r'<tr valign="top">.*?</tr>', pagina, re.S):
+        texto = [re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", c))).strip() for c in re.findall(r"<td.*?</td>", linha, re.S)]
+        elo = re.search(r'href="/scpro2327\.nsf/([^"?]+)\?OpenDocument"', linha)
+        if len(texto) < 5 or not elo or not (m := re.search(r"=>\s*(\d{4})(\d\d)(\d{5})", texto[2])) or m[2] not in TIPOS_RIO:
+            continue
+        mes, dia, ano = texto[3].split("/")
+        data = f"{ano}-{mes}-{dia}"
+        if data >= corte:
+            autor = "Poder Executivo" if texto[4].upper() == "PODER EXECUTIVO" else nome_proprio(texto[4])[:120]
+            r["".join(m.groups())] = (data, montar("".join(m.groups()), data, f"{TIPOS_RIO[m[2]]} {int(m[3])}/{m[1]}", texto[2][:m.start()].strip(), None, f"{RIO}{elo[1]}?OpenDocument", autor or None))
+    return r
+
+
+def rio_de_janeiro(corte):
+    """A Alerj só entrega a primeira página de cada lista (15 itens); o painel guarda o que já leu e vai somando."""
+    antes = (ler("assembleias.json", {}) or {}).get("estados", {}).get("RJ", {})
+    vistos = {k: d for k, d in antes.get("vistos", {}).items() if d >= corte}
+    projetos = {p["id"]: p for p in antes.get("projetos", []) if p["data"] >= corte}
+    for lista in LISTAS_RIO:
+        for k, (data, p) in ler_rio(baixar(f"{RIO}{lista}?OpenView", tentativas=2, espera=25, codificacao="cp1252", certificado="alerj-intermediario.pem"), corte).items():
+            vistos[k] = data
+            projetos.pop(k, None)
+            if p:
+                projetos[k] = p
+    return len(vistos), list(projetos.values()), {"parcial": True, "vistos": vistos}
+
+
 def pernambuco(corte):
     lidos, r = 0, []
     for p in ET.fromstring(baixar(f"https://dadosabertos.alepe.pe.gov.br/api/v1/proposicoes/projetos/?ano={agora().year}", tentativas=2, espera=25).encode()):
@@ -116,7 +156,7 @@ def pernambuco(corte):
 
 
 PRAZO = 100  # segundos para todas as assembleias
-FONTES = {**{uf: (lambda c, s=s: sapl(s, c)) for uf, s in SAPL.items()}, "DF": distrito_federal, "MG": minas_gerais, "SP": sao_paulo, "PE": pernambuco}
+FONTES = {**{uf: (lambda c, s=s: sapl(s, c)) for uf, s in SAPL.items()}, "DF": distrito_federal, "MG": minas_gerais, "RJ": rio_de_janeiro, "SP": sao_paulo, "PE": pernambuco}
 
 
 def coletar(status):
@@ -125,10 +165,10 @@ def coletar(status):
 
     def uma(uf):
         try:
-            lidos, p = FONTES[uf](corte)
+            lidos, p, *extra = FONTES[uf](corte)
             if not lidos:
                 raise RuntimeError("nenhum projeto lido")
-            return {"lido_em": agora().date().isoformat(), "lidos": lidos, "projetos": sorted(p, key=lambda x: (x["data"], x["id"]), reverse=True)}, None
+            return {"lido_em": agora().date().isoformat(), "lidos": lidos, "projetos": sorted(p, key=lambda x: (x["data"], x["id"]), reverse=True), **(extra[0] if extra else {})}, None
         except Exception as e:
             return None, f"{uf}: {e}"
 
