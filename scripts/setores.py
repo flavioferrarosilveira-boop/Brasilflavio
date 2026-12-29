@@ -20,13 +20,14 @@ INDUSTRIA = {"129315": "Mineração e petróleo", "129317": "Alimentos", "129318
              "129338": "Veículos", "129339": "Aviões, navios e trens", "129340": "Móveis", "129341": "Produtos diversos", "129342": "Manutenção de máquinas"}
 SERVICOS = {"56692": "Hotéis", "56693": "Restaurantes", "31396": "Outros serviços às famílias", "39321": "Telecomunicações", "39322": "Tecnologia da informação",
             "31398": "Audiovisual e notícias", "31400": "Serviços técnicos e profissionais", "56694": "Aluguel de bens", "56695": "Apoio a empresas",
-            "56696": "Transporte de cargas por estrada", "56697": "Ônibus e transporte de passageiros", "31423": "Transporte por água", "31424": "Transporte aéreo",
-            "31425": "Armazéns e correio", "56700": "Apoio a serviços financeiros", "56701": "Serviços imobiliários"}
+            "56696": "Transporte de cargas por estrada", "56697": "Ônibus e transporte de passageiros", "56698": "Trens, metrô e dutos", "31423": "Transporte por água", "31424": "Transporte aéreo",
+            "31425": "Armazéns e correio", "56700": "Apoio a serviços financeiros", "56701": "Serviços imobiliários", "56699": "Esgoto, lixo e reciclagem", "56702": "Outros serviços"}
 COMERCIO = {"90671": "Combustíveis", "90672": "Supermercados e alimentos", "90673": "Roupas e calçados", "31555": "Móveis", "31556": "Eletrodomésticos",
             "103155": "Farmácias e cosméticos", "103156": "Livros e papelaria", "103157": "Informática e escritório", "103158": "Outros artigos pessoais",
             "103159": "Veículos e peças", "2762": "Material de construção", "56741": "Atacado de alimentos"}
 SAFRA = {"39428": "Grãos, total", "39443": "Soja", "39441": "Milho, 1ª safra", "39442": "Milho, 2ª safra", "39432": "Arroz", "39445": "Trigo",
-         "39429": "Algodão", "39454": "Café arábica", "39455": "Café canéfora", "39456": "Cana-de-açúcar"}
+         "39429": "Algodão", "39454": "Café arábica", "39455": "Café canéfora", "39456": "Cana-de-açúcar", "39436": "Feijão, 1ª safra", "39437": "Feijão, 2ª safra", "39438": "Feijão, 3ª safra", "39444": "Sorgo", "39430": "Amendoim, 1ª safra",
+         "39467": "Mandioca", "39463": "Laranja", "39449": "Banana", "39470": "Tomate", "39450": "Batata, 1ª safra", "39458": "Cebola", "39471": "Uva", "39464": "Maçã", "39460": "Fumo", "39453": "Cacau", "39469": "Sisal"}
 
 
 def montar_pib(valor, cresc):

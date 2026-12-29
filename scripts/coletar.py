@@ -5,6 +5,8 @@ from datetime import date, timedelta
 from urllib.parse import quote
 from threading import Lock
 import assembleias, atos, avaliacao, caged, contas, gastos, inflacao, mercado, pobreza, setores, brics, moeda, turismo
+import municipios
+import ramos
 from comum import agora, baixar, baixar_json, com_prazo, gravar, ler, numero, fmi
 from config import SGS, IBGE, UFS, IBGE_UF, FOCUS, FMI, BM, PAISES, G20, UE, SECOES
 
@@ -372,6 +374,8 @@ def main():
                             ("Ministério do Trabalho: Novo Caged por estado", lambda: caged.coletar({v[0]: v[1] for v in UFS.values()}, status)),
                             ("BRICS", lambda: brics.coletar(status)),
                             ("Moeda", lambda: moeda.coletar(sgs, status)),
+                            ("Setores em detalhe", lambda: ramos.coletar(sgs, baixar_ibge, status)),
+                            ("Municípios", lambda: municipios.coletar(baixar_ibge, status)),
                             ("Turismo", lambda: turismo.coletar(sgs, baixar_ibge, status)),
                             ("Assembleias estaduais", lambda: assembleias.coletar(status)),
                             ("B3 e Tesouro: Bolsa e risco do país", lambda: mercado.coletar(status)),

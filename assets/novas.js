@@ -230,3 +230,117 @@ function turismo() {
     h("section", { class: "cartao", style: "margin-top:16px" }, h("h3", {}, "Quanto se gasta por viagem, conforme a renda da casa"), h("p", { class: "fraco peq" }, `Gasto médio em viagens nacionais com pernoite, ${ad}. Renda mensal por pessoa.`), barras({ titulo: "Gasto por renda", corResto: "var(--s1)", fmt: v => "R$ " + num(v), itens: Object.entries(G.gasto_renda).map(([n, v]) => ({ nome: n === "Total" ? "Média de todos" : n, valor: v[ad] })) })),
     h("p", { class: "fraco peq", style: "margin-top:12px" }, "Fontes: ", elo("chegadas, Ministério do Turismo", "https://dados.turismo.gov.br/dataset/chegada-de-turistas-internacionais"), ", ", elo("gastos em viagens, Banco Central", "https://www3.bcb.gov.br/sgspub/"), " (22741 e 22742), ", elo("atividades turísticas", "https://sidra.ibge.gov.br/tabela/8694"), " e ", elo("viagens dos brasileiros", "https://sidra.ibge.gov.br/tabela/7203"), ", IBGE; ", elo("voos, ANAC", "https://www.gov.br/anac/pt-br/assuntos/dados-e-estatisticas/dados-estatisticos/dados-estatisticos"), "; ", elo("gasto por país (BaTIS) e chegadas, OCDE", "https://data-explorer.oecd.org/"), ".")];
 }
+
+/* ---------- Setores em detalhe ---------- */
+const irPara = l => h("nav", { class: "ir", "aria-label": "Partes desta aba" }, l.map(([id, t]) => h("button", { type: "button", onclick: () => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }) }, t)));
+const FONTE = { agua: ["Água", "var(--s3)"], vento: ["Vento", "var(--s1)"], sol: ["Sol", "var(--s2)"], termica: ["Térmicas", "var(--s4)"] };
+const REGIAO = { SIN: "Brasil", SE: "Sudeste e Centro-Oeste", NE: "Nordeste", S: "Sul", N: "Norte" };
+let eneReg = "SIN", comProd = "Diesel", ativSec = "", ativTodas = false, divTodas = false;
+const soma12 = (o, m, f = v => v) => { let s = 0; for (let n = 0; n < 12; n++) { const v = o[mesesAntes(m, n)]; if (v == null) return null; s += f(v); } return s; };
+function energiaSetor() {
+  const E = D.ramos?.energia; if (!E?.mes) return null;
+  const m = E.mes, m1 = mesesAntes(m, 12), K = Object.keys(FONTE), ge = (r, k, q) => soma12(E.geracao[r], q, v => v[k]), tot = (r, q) => K.reduce((s, k) => s + ge(r, k, q), 0);
+  const T = tot("SIN", m), T1 = tot("SIN", m1), limpa = K.slice(0, 3).reduce((s, k) => s + ge("SIN", k, m), 0) / T * 100, twh = v => nf(v / 1000, 1) + " TWh";
+  const mc = ult(E.consumo.Casas), co = Object.entries(E.consumo).map(([n, s]) => [n, soma12(s, mc), soma12(s, mesesAntes(mc, 12))]).sort((a, b) => b[1] - a[1]), C = co.reduce((s, x) => s + x[1], 0), C1 = co.reduce((s, x) => s + x[2], 0);
+  const as = [...new Set(Object.keys(E.geracao.SIN).map(x => x.slice(0, 4)))].filter(a => E.geracao.SIN[a + "-12"] && a + "-12" <= m), R = tot(eneReg, m);
+  return [h("h2", { id: "energia" }, "Energia elétrica"), h("p", {}, `De cada 100 unidades de energia geradas em 12 meses, até ${mesAno(m)}, cerca de ${nf(ge("SIN", "agua", m) / T * 100, 0)} vieram da água, ${nf(ge("SIN", "vento", m) / T * 100, 0)} do vento, ${nf(ge("SIN", "sol", m) / T * 100, 0)} do sol e ${nf(ge("SIN", "termica", m) / T * 100, 0)} de usinas térmicas, que queimam gás, biomassa, carvão e óleo ou são nucleares.`),
+    h("div", { class: "grade kpi" }, cartaz("Energia gerada em 12 meses", twh(T), ...seta(muda(T, T1))), cartaz("Água, vento e sol", nf(limpa, 0) + "%", "da geração do país"), cartaz("Energia do sol", twh(ge("SIN", "sol", m)), ...seta(muda(ge("SIN", "sol", m), ge("SIN", "sol", m1)))), cartaz("Consumo em 12 meses", twh(C), ...seta(muda(C, C1)))),
+    h("div", { class: "filtros" }, seletor("Região", Object.entries(REGIAO), eneReg, v => { eneReg = v; desenhar(false); })),
+    h("div", { class: "grade dois" }, bloco(`De onde vem a energia: ${REGIAO[eneReg]}`, `12 meses até ${mesAno(m)}, sistema interligado nacional.`, barras({ titulo: "Geração por fonte", corResto: "var(--s1)", fmt: twh, itens: K.map(k => ({ nome: FONTE[k][0], valor: ge(eneReg, k, m), extra: `${nf(ge(eneReg, k, m) / R * 100, 1)}% do total; ${pctS(muda(ge(eneReg, k, m), ge(eneReg, k, m1)), 0)} em um ano` })).sort((a, b) => b.valor - a.valor) })),
+      bloco(`Geração por ano: ${REGIAO[eneReg]}`, "Anos completos. A partir de 2023, a energia do sol inclui a estimativa dos painéis em telhados.", linhas({ titulo: "Geração por ano", rotulos: as, zero: true, altura: 250, fmt: twh, series: K.map(k => ({ nome: FONTE[k][0], cor: FONTE[k][1], valores: as.map(a => ge(eneReg, k, a + "-12")) })) }))),
+    h("div", { class: "grade dois" }, bloco("Quem consome", `12 meses até ${mesAno(mc)}, energia entregue pela rede.`, barras({ titulo: "Consumo de energia", corResto: "var(--s1)", fmt: twh, itens: co.map(([n, a, b]) => ({ nome: n, valor: a, extra: `${nf(a / C * 100, 0)}% do total; ${pctS(muda(a, b))} em um ano` })) })),
+      h("section", { class: "cartao" }, h("h3", {}, "Consumo cresceu ou caiu?"), tabela(["Quem", "12 meses", "Um ano antes", "Mudança"], co.map(([n, a, b]) => [n, twh(a), twh(b), pctS(muda(a, b))]), "estreita")))];
+}
+function combustivelSetor() {
+  const C = D.ramos?.combustiveis; if (!C?.vendas) return null;
+  const mes = d => `jan–${MES[+d.slice(5) - 1]} de ${d.slice(0, 4)}`, m3 = v => !v ? "0" : v >= 1e6 ? nf(v / 1e6, 1) + " bi litros" : nf(v / 1e3, 0) + " mi litros", V = C.vendas.itens, P = C.petroleo.itens["Petróleo"], G = C.gas.itens["Gás natural"], dias = (d, a) => Math.round((Date.UTC(a, +d.slice(5), 1) - Date.UTC(a, 0, 1)) / 864e5);
+  const y = +C.petroleo.ate.slice(0, 4), bd = v => !v ? "0" : nf(v / 1e6, 2) + " mi barris/dia", porDia = (v, a, d) => v * 6.28981 / (d || dias(C.petroleo.ate, a)), p = [porDia(P.ano[0], y), porDia(P.ano[1], y - 1)];
+  const et = Object.values(C.etanol.itens).reduce((s, i) => [s[0] + i.ano[0], s[1] + i.ano[1]], [0, 0]), bi = C.biodiesel.itens.Biodiesel.ano, top = o => Object.entries(o.ufs)[0], X = V[comProd], as = Object.keys(X.anual), ap = Object.keys(P.anual);
+  const barr = (o, fmt, n = 12) => { const t = Object.values(o).reduce((s, v) => s + v[0], 0); return Object.entries(o).slice(0, n).map(([k, v]) => ({ nome: k, valor: v[0], extra: `${nf(v[0] / t * 100, 1)}% do país; ${pctS(muda(...v))} em um ano` })); };
+  const it = o => Object.entries(o).map(([n, i]) => ({ nome: n, valor: i.ano[0], extra: `${pctS(muda(...i.ano))} em um ano` })).sort((a, b) => b.valor - a.valor);
+  return [h("h2", { id: "combustiveis" }, "Petróleo e combustíveis"), h("p", {}, `O Brasil produziu ${bd(p[0])} de petróleo em ${mes(C.petroleo.ate)}, ${pctS(muda(...p))} em relação ao mesmo período do ano anterior. ${top(P)[0]} responde por ${nf(top(P)[1][0] / P.ano[0] * 100, 0)}% disso.`),
+    h("div", { class: "grade kpi" }, cartaz(`Petróleo, ${mes(C.petroleo.ate)}`, bd(p[0]), ...seta(muda(...p))), cartaz(`Diesel vendido, ${mes(C.vendas.ate)}`, m3(V.Diesel.ano[0]), ...seta(muda(...V.Diesel.ano), 0)), cartaz(`Gasolina vendida, ${mes(C.vendas.ate)}`, m3(V.Gasolina.ano[0]), ...seta(muda(...V.Gasolina.ano), 0)), cartaz(`Etanol produzido, ${mes(C.etanol.ate)}`, m3(et[0]), ...seta(muda(...et))),
+      cartaz(`Gás natural, ${mes(C.gas.ate)}`, nf(G.ano[0] * 1000 / dias(C.gas.ate, y) / 1e6, 0) + " mi m³/dia", ...seta(muda(G.ano[0] / dias(C.gas.ate, y), G.ano[1] / dias(C.gas.ate, y - 1)))), cartaz(`Biodiesel produzido, ${mes(C.biodiesel.ate)}`, m3(bi[0]), ...seta(muda(...bi))), cartaz(`Gás de cozinha vendido, ${mes(C.vendas.ate)}`, m3(V["Gás de cozinha"].ano[0]), ...seta(muda(...V["Gás de cozinha"].ano), 0)), cartaz(`Querosene de avião vendido, ${mes(C.vendas.ate)}`, m3(V["Querosene de avião"].ano[0]), ...seta(muda(...V["Querosene de avião"].ano), 0))),
+    h("div", { class: "grade dois" }, bloco("Produção de petróleo por ano", "Média por dia, anos completos.", linhas({ titulo: "Petróleo por ano", rotulos: ap, zero: true, altura: 240, fmt: bd, series: [{ nome: "Petróleo", cor: "var(--s1)", valores: ap.map(a => porDia(P.anual[a], 0, a % 4 ? 365 : 366)) }] })),
+      bloco("Estados que mais produzem petróleo", `${mes(C.petroleo.ate)}, em terra e no mar.`, barras({ titulo: "Petróleo por estado", corResto: "var(--s1)", fmt: v => nf(porDia(v, y) / 1e3, 0) + " mil barris/dia", itens: barr(P.ufs, null, 10).filter(i => porDia(i.valor, y) >= 1000) }))),
+    h("div", { class: "grade dois" }, bloco("O que as refinarias produzem", `${mes(C.refino.ate)}.`, barras({ titulo: "Produção das refinarias", corResto: "var(--s1)", fmt: m3, itens: it(C.refino.itens) })),
+      bloco("O que o país consome", `Vendas das distribuidoras, ${mes(C.vendas.ate)}.`, barras({ titulo: "Vendas", corResto: "var(--s1)", fmt: m3, itens: it(V) }))),
+    h("div", { class: "filtros" }, seletor("Combustível", Object.keys(V).sort().map(k => [k, k]), comProd, v => { comProd = v; desenhar(false); })),
+    h("div", { class: "grade dois" }, bloco(`Vendas de ${comProd.toLowerCase()} por ano`, "Anos completos.", linhas({ titulo: "Vendas por ano", rotulos: as, zero: true, altura: 250, fmt: m3, series: [{ nome: comProd, cor: "var(--s1)", valores: as.map(a => X.anual[a]) }] })),
+      bloco(`Estados que mais compram ${comProd.toLowerCase()}`, `${mes(C.vendas.ate)}.`, barras({ titulo: "Vendas por estado", corResto: "var(--s1)", fmt: m3, itens: barr(X.ufs) })))];
+}
+function atividadesSetor() {
+  const A = D.atividades68, B = D.ramos?.atividades, out = [];
+  if (A) {
+    const t = A.itens.reduce((s, i) => s + i[1], 0), l = [...A.itens].sort((a, b) => b[1] - a[1]);
+    out.push(h("h2", { id: "tamanho" }, "O tamanho de 68 atividades"), h("p", { class: "fraco" }, `Quanto cada atividade soma à economia em ${A.ano}, o último ano que encontramos publicado pelo IBGE com esse nível de detalhe. As ${ativTodas ? 68 : 25} maiores somam ${nf(l.slice(0, ativTodas ? 68 : 25).reduce((s, i) => s + i[1], 0) / t * 100, 0)}% do total.`),
+      h("section", { class: "cartao" }, barras({ titulo: "Atividades", corResto: "var(--s1)", linha: 25, fmt: v => valor(v, "R$ mi"), itens: l.slice(0, ativTodas ? 68 : 25).map(i => ({ nome: i[0], valor: i[1], extra: `${nf(i[1] / t * 100, 2)}% da economia; ${valor(i[2] / 1e6, "", 2)} mi de trabalhadores` })) }), h("div", { class: "ir" }, h("button", { type: "button", onclick: () => { ativTodas = !ativTodas; desenhar(false); } }, ativTodas ? "Mostrar só as 25 maiores" : "Mostrar todas as 68"))));
+  }
+  if (B) {
+    const secs = B.itens.filter(i => !i.secao && i.nome !== "Total"), l = B.itens.filter(i => i.secao && (!ativSec || i.secao === ativSec)).sort((a, b) => b.gente[0] - a.gente[0]), T = B.itens.find(i => i.nome === "Total"), cor = v => h("span", { class: "sinal " + (Math.abs(v) < .5 ? "estavel" : v > 0 ? "melhor" : "pior") }, pctZ(v));
+    if (ativSec && !secs.some(i => i.nome === ativSec)) ativSec = "";
+    out.push(h("h2", { id: "divisoes" }, "Emprego e salário em cada atividade"), h("p", { class: "fraco" }, `Empregados de empresas, governos e outras organizações formais em ${B.ano}: ${nf(T.gente[0] / 1e6, 1)} milhões, com salário médio de ${valor(T.salario[0], "R$", 0)} por mês. A mudança do salário não desconta a inflação.`),
+      h("div", { class: "filtros" }, seletor("Grande atividade", [["", "Todas"], ...secs.map(i => [i.nome, i.nome])], ativSec, v => { ativSec = v; desenhar(false); })),
+      tabela(["Atividade", "Empregados", `Desde ${B.antes}`, "Salário médio", `Desde ${B.antes}`], l.slice(0, divTodas || ativSec ? 99 : 20).map(i => [i.nome, nf(i.gente[0], 0), i.gente[1] ? cor(muda(...i.gente)) : "–", valor(i.salario[0], "R$", 0), i.salario[1] ? pctS(muda(...i.salario)) : "–"])),
+      !ativSec && h("div", { class: "ir" }, h("button", { type: "button", onclick: () => { divTodas = !divTodas; desenhar(false); } }, divTodas ? "Mostrar só as 20 maiores" : `Mostrar todas as ${l.length}`)));
+  }
+  return out;
+}
+
+/* ---------- Municípios ---------- */
+let munUf = "SP", cidMet = "pib", munPop = "20000", munId = null, munCarga = null;
+const MUN = { pib: ["Tamanho da economia (PIB)", "R$ mi", 1], per_capita: ["PIB por pessoa", "R$", 0], cresce: ["Crescimento em 5 anos", "%", 1], exp: ["Exportação neste ano", "US$ mi", 1], ganho: ["Aumento da exportação em um ano", "US$ mi", 1], salario: ["Salário médio", "R$", 0], vagas: ["Empregos formais a mais em um ano", "", 0], pop: ["População", "", 0] };
+const VIVE = { agro: "campo", industria: "indústria", servicos: "comércio e serviços", governo: "serviço público" };
+function prepararMunicipios(M) {
+  const ip = S().ipca_mes.pontos, media = a => { let n = 1, s = 0, k = 0; for (const [d, v] of ip) { n *= 1 + v / 100; if (d.startsWith(String(a))) { s += n; k++; } } return s / k; };
+  const infl = media(M.ano_pib) / media(M.ano_pib - 5);
+  M.itens = M.lista.map(l => {
+    const x = Object.fromEntries(M.campos.map((c, i) => [c, l[i]]));
+    x.cresce = x.pib_5 ? (x.pib / x.pib_5 / infl - 1) * 100 : null; x.ganho = Math.round((x.exp - x.exp_1) * 100) / 100; x.vagas = x.empregos != null && x.empregos_1 != null ? x.empregos - x.empregos_1 : null;
+    x.vive = x.servicos == null ? null : Object.keys(VIVE).reduce((a, b) => (x[b] ?? 0) > (x[a] ?? 0) ? b : a); return x;
+  });
+  delete M.lista; return M;
+}
+function municipios() {
+  const tit = h("h1", {}, "As cidades que movem o Brasil"), M = D.municipios;
+  if (!M) {
+    munCarga ??= fetch("data/municipios.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : Promise.reject()).then(m => { D.municipios = prepararMunicipios(m); }).catch(() => { munCarga = "erro"; }).then(() => { if (location.hash === "#municipios") desenhar(false); });
+    return [tit, munCarga === "erro" ? vazio() : h("p", { class: "fraco" }, "Carregando os 5.570 municípios…")];
+  }
+  const L = M.itens, U = Object.fromEntries(Object.entries(D.estados.ufs).map(([k, u]) => [k, u.nome])), quando = `jan–${MES[+M.comex_ate.slice(5) - 1]} de ${M.comex_ate.slice(0, 4)}`;
+  const val = (k, v) => v == null ? "–" : k === "cresce" ? pctS(v, 0) : k === "vagas" ? (v > 0 ? "+" : "") + nf(v, 0) : k === "pop" ? nf(v, 0) : k === "ganho" ? (v > 0 ? "+" : "") + valor(v, "US$ mi") : valor(v, MUN[k][1], MUN[k][2]);
+  const ord = (l, k) => l.filter(x => x[k] != null).sort((a, b) => b[k] - a[k]), min = +munPop, g = L.filter(x => x.pop >= min), doUf = L.filter(x => x.uf === munUf), gUf = doUf.filter(x => x.pop >= min);
+  const totPib = L.reduce((s, x) => s + x.pib, 0), br = ord(L, "pib");
+  let acum = 0, metade = 0; for (const x of br) { acum += x.pib; metade++; if (acum >= totPib / 2) break; }
+  const cid = doUf.find(x => x.id === munId) || ord(doUf, "pib")[0], pos = k => ord(doUf, k).findIndex(x => x.id === cid.id) + 1, pibUf = doUf.reduce((s, x) => s + x.pib, 0);
+  const bar = (k, l, n, uf) => bloco(MUN[k][0], { pib: `Tudo o que a cidade produziu em ${M.ano_pib}.`, per_capita: `PIB dividido pela população, ${M.ano_pib}. Não é a renda das pessoas: petróleo, porto ou usina em cidade pequena faz o número disparar.`, cresce: `PIB de ${M.ano_pib - 5} a ${M.ano_pib}, sem a inflação ao consumidor (IPCA). Petróleo, minério e grãos mais caros também fazem subir.`, exp: `${quando}. Conta na cidade onde a empresa é registrada.`, ganho: `Quanto a mais a cidade exportou em ${quando}, contra os mesmos meses do ano anterior.`, salario: `Empregos formais em ${M.ano_emprego}. Em cidades com poucas empresas, uma só pode distorcer a média.`, vagas: `Empregados formais em ${M.ano_emprego}, menos os de ${M.ano_emprego - 1}. Conta também a mudança de registro de empresas.` }[k],
+    barras({ titulo: MUN[k][0], corResto: "var(--s1)", linha: 25, fmt: v => val(k, v), itens: ord(l, k).filter(x => !["exp", "ganho"].includes(k) || x[k] > 0).slice(0, n).map(x => ({ nome: x.nome + (uf || BANDEIRA[x.nome] ? ` (${x.uf})` : ""), pais: uf ? U[x.uf] : false, valor: x[k], extra: `${U[x.uf]}; ${nf(x.pop, 0)} habitantes${x.vive ? "; maior parte: " + VIVE[x.vive] : ""}` })) }));
+  const filtroPop = () => seletor("Tamanho da cidade", [["0", "Todas"], ["20000", "Mais de 20 mil habitantes"], ["100000", "Mais de 100 mil habitantes"], ["500000", "Mais de 500 mil habitantes"]], munPop, v => { munPop = v; desenhar(false); });
+  const camp = (l, k) => { const x = ord(l, k)[0]; return x && (k !== "exp" || x.exp > 0) ? h("div", {}, x.nome, h("br"), h("span", { class: "fraco peq" }, val(k, x[k]))) : "–"; };
+  const COL = { pib: "PIB", per_capita: "PIB por pessoa", cresce: "PIB em 5 anos", exp: "Exportou", expv: "Exportação em um ano", ganho: "Exportou a mais", salario: "Salário médio", vagas: "Empregos a mais", pop: "Habitantes" }, FORTE = { agro: "campo", industria: "indústria", servicos: "serviços", governo: "governo" };
+  const cols = [...new Set([cidMet, "pib", "per_capita", "cresce", "exp", "expv", "salario"])]; // a medida escolhida vem primeiro
+  const celula = (x, k) => k === "expv" ? (x.exp && x.exp_1 ? pctS(muda(x.exp, x.exp_1), 0) : "–") : k === "exp" && !x.exp ? "–" : k === "cresce" ? h("span", { class: "sinal " + (x.cresce == null || Math.abs(x.cresce) < 1 ? "estavel" : x.cresce > 0 ? "melhor" : "pior") }, val(k, x.cresce)) : val(k, x[k]);
+  const linhasUf = ord(gUf, cidMet).slice(0, 15);
+  return [tit, h("p", {}, `O Brasil tem ${nf(L.length, 0)} municípios, mas só ${metade} produzem metade de toda a riqueza. ${br[0].nome} sozinha faz ${nf(br[0].pib / totPib * 100, 1)}% do PIB, seguida de ${br[1].nome} (${nf(br[1].pib / totPib * 100, 1)}%) e ${br[2].nome} (${nf(br[2].pib / totPib * 100, 1)}%).`),
+    h("p", { class: "fraco peq" }, `O PIB das cidades sai com atraso: o mais recente é o de ${M.ano_pib}. Para mostrar o que acontece agora, a aba usa a exportação de ${quando}. População de ${M.ano_pop}.`),
+    irPara([["mun-uf", "Ver por estado"], ["mun-cidade", "Procurar uma cidade"], ["mun-campeas", "As campeãs de cada estado"], ["mun-br", "Ranking do Brasil"]]),
+    h("h2", { id: "mun-uf" }, "As cidades mais fortes de cada estado"),
+    h("div", { class: "filtros" }, seletor("Estado", Object.entries(U).sort((a, b) => a[1].localeCompare(b[1])), munUf, v => { munUf = v; munId = null; desenhar(false); }), seletor("Ordenar por", Object.entries(MUN).map(([k, v]) => [k, v[0]]), cidMet, v => { cidMet = v; desenhar(false); }), filtroPop()),
+    h("h3", {}, U[munUf]), h("p", { class: "fraco peq" }, `${doUf.length} ${doUf.length > 1 ? "municípios" : "município"}. Mostra até 15. Exportação de ${quando}; serviços incluem o comércio.`),
+    linhasUf.length ? tabela(["Município", ...cols.map(k => COL[k]), `Mais forte em (${M.ano_setor})`], linhasUf.map((x, i) => [`${i + 1}. ${x.nome}`, ...cols.map(k => celula(x, k)), x.vive ? FORTE[x.vive] : "–"])) : h("p", { class: "fraco" }, "Nenhuma cidade desse tamanho neste estado. Escolha outro tamanho."),
+    gUf.length > 1 && h("div", { class: "grade dois" }, bar("cresce", gUf, 8), bar("ganho", gUf, 8)),
+    h("h2", { id: "mun-cidade" }, "Procure uma cidade"), h("div", { class: "filtros" }, seletor("Estado", Object.entries(U).sort((a, b) => a[1].localeCompare(b[1])), munUf, v => { munUf = v; munId = null; desenhar(false); }), seletor("Município", [...doUf].sort((a, b) => a.nome.localeCompare(b.nome)).map(x => [String(x.id), x.nome]), String(cid.id), v => { munId = +v; desenhar(false); }, false)),
+    h("h3", {}, `${cid.nome} (${cid.uf})`), h("p", { class: "fraco peq" }, `${nf(cid.pop, 0)} habitantes. ${cid.vive ? `Maior parte da economia em ${M.ano_setor}: ${VIVE[cid.vive]}. ` : ""}Faz ${nf(cid.pib / pibUf * 100, 1)}% do PIB do estado.`),
+    h("div", { class: "grade kpi" }, ["pib", "per_capita", "cresce", "salario", "empregos", "exp", "imp"].map(k => k === "empregos" ? cartaz(`Empregos formais, ${M.ano_emprego}`, nf(cid.empregos, 0), cid.vagas == null ? "" : `${val("vagas", cid.vagas)} em um ano`) : k === "imp" ? cartaz(`Importação, ${quando}`, valor(cid.imp, "US$ mi"), ...seta(muda(cid.imp, cid.imp_1), 0)) : k === "exp" ? cartaz(`Exportação, ${quando}`, valor(cid.exp, "US$ mi"), ...seta(muda(cid.exp, cid.exp_1))) : cartaz(MUN[k][0], val(k, cid[k]), `${pos(k)}º de ${ord(doUf, k).length} no estado`))),
+    h("div", { style: "margin-top:16px" }, bloco("Do que a cidade vive", `Valor produzido em ${M.ano_setor}, o último ano com essa divisão no IBGE, sem os impostos.`, barras({ titulo: "Setores da cidade", corResto: "var(--s1)", fmt: v => valor(v, "R$ mi"), itens: Object.entries({ servicos: "Comércio e serviços", industria: "Indústria, energia e construção", agro: "Agropecuária", governo: "Serviço público" }).map(([k, n]) => ({ nome: n, valor: cid[k] })).sort((a, b) => b.valor - a.valor) }))),
+    h("h2", { id: "mun-campeas" }, "As campeãs de cada estado"), h("p", { class: "fraco" }, "A primeira colocada em cada medida. No PIB por pessoa e no crescimento, vale o tamanho de cidade escolhido."), h("div", { class: "filtros" }, filtroPop()),
+    tabela(["Estado", "Maior PIB", "Maior PIB por pessoa", "Mais cresceu em 5 anos", "Mais exporta no ano"], Object.entries(U).sort((a, b) => a[1].localeCompare(b[1])).map(([k, n]) => { const t = L.filter(x => x.uf === k), q = t.filter(x => x.pop >= min); return [n, camp(t, "pib"), camp(q, "per_capita"), camp(q, "cresce"), camp(t, "exp")]; })),
+    h("h2", { id: "mun-br" }, "Ranking do Brasil"), h("div", { class: "filtros" }, filtroPop()),
+    h("div", { class: "grade dois" }, bar("pib", g, 15, 1), bar("per_capita", g, 15, 1)), h("div", { class: "grade dois" }, bar("cresce", g, 15, 1), bar("exp", g, 15, 1)), h("div", { class: "grade dois" }, bar("ganho", g, 15, 1), bar("vagas", g, 15, 1)),
+    h("p", { class: "fraco peq", style: "margin-top:12px" }, "Fontes: ", elo("PIB dos municípios", "https://sidra.ibge.gov.br/tabela/5938"), ", ", elo("população", "https://sidra.ibge.gov.br/tabela/6579"), " e ", elo("empregos e salários", "https://sidra.ibge.gov.br/tabela/9509"), ", IBGE; ", elo("exportação e importação por município", "https://comexstat.mdic.gov.br/pt/municipio"), ", MDIC.")];
+}
+function energiaResumo() {
+  const R = D.ramos, m = R?.energia?.mes, C = R?.combustiveis; if (!m || !C?.petroleo) return null;
+  const G = R.energia.geracao.SIN, s = k => soma12(G, m, v => v[k]), l = s("agua") + s("vento") + s("sol"), P = C.petroleo.itens["Petróleo"];
+  return `${nf(l / (l + s("termica")) * 100, 0)}% da energia elétrica dos últimos 12 meses veio da água, do vento e do sol. A produção de petróleo mudou ${pctS(muda(...P.ano))} no ano, até ${mesAno(C.petroleo.ate)}.`;
+}

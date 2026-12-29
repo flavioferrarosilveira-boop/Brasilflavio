@@ -1,10 +1,10 @@
 :root{color-scheme:light;--plano:#eff6ef;--sup:#fff;--tinta:#13231a;--tinta2:#53635a;--grade:#dfe9e1;--eixo:#b3c3b8;--borda:rgba(0,95,45,.2);
 --verde:#00682f;--ouro:#ffcc00;--azul:#1f3f8f;--num:#1f3f8f;--faixat:#e3f1e6;
---s1:#00803c;--s2:#c98500;--s3:#2259b5;--mudo:#a9b8ae;--bom:#0aac23;--bomtx:#006c10;--ruim:#dc3c3d;--ruimtx:#b32425;--lavado:#fff6cf;
+--s1:#00803c;--s2:#c98500;--s3:#2259b5;--s4:#a3468f;--mudo:#a9b8ae;--bom:#0aac23;--bomtx:#006c10;--ruim:#dc3c3d;--ruimtx:#b32425;--lavado:#fff6cf;
 --r1:#d5ecdc;--r2:#a3d3b4;--r3:#62b084;--r4:#1c7c4d;--r5:#0b5534;--rt1:#0b0b0b;--rt2:#0b0b0b;--rt3:#0b0b0b;--rt4:#fff;--rt5:#fff}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--plano:#07150d;--sup:#0f1f16;--tinta:#eef5f0;--tinta2:#a3b5a9;--grade:#213629;--eixo:#3d5546;--borda:rgba(130,220,165,.2);
 --verde:#74d39d;--ouro:#ffcc00;--azul:#8db2f5;--num:#ffd94a;--faixat:#16301f;
---s1:#118a58;--s2:#c08a1a;--s3:#5b8fe8;--mudo:#5d7065;--bomtx:#53c556;--ruimtx:#f08a8a;--lavado:#33300f;
+--s1:#118a58;--s2:#c08a1a;--s3:#5b8fe8;--s4:#b565a7;--mudo:#5d7065;--bomtx:#53c556;--ruimtx:#f08a8a;--lavado:#33300f;
 --r1:#123d28;--r2:#1a5c3a;--r3:#2a8154;--r4:#57b27f;--r5:#a4d8b8;--rt1:#fff;--rt2:#fff;--rt3:#fff;--rt4:#0b0b0b;--rt5:#0b0b0b}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -18,7 +18,7 @@ a{color:inherit;text-underline-offset:3px}
 #atualizado{font-size:.82rem;text-align:right}
 #abas .itens{display:flex;flex-wrap:wrap;gap:0}
 #abas .menu{display:none}
-#abas a{padding:10px 8px;text-decoration:none;color:var(--tinta2);white-space:nowrap;border-bottom:2px solid transparent;font-size:.9rem}
+#abas a{padding:10px 8px;text-decoration:none;color:var(--tinta2);white-space:nowrap;border-bottom:2px solid transparent;font-size:.87rem}
 #abas a:hover{color:var(--tinta)}
 #abas a[aria-current]{color:var(--verde);border-color:var(--verde);font-weight:600}
 main{padding-block:28px 48px;outline:none}
@@ -158,3 +158,7 @@ footer.faixa{max-width:none;background:#1f3f8f;color:#fff;border-top:4px solid #
 .bfio{fill:none;stroke:var(--tinta);stroke-opacity:.22;stroke-width:.5}
 .bsel .band{margin:0 0 0 7px}
 @media(max-width:760px){main>h1{padding:18px 92px 18px 16px;background-size:auto 52px,auto;background-position:right 10px center,0 0}main>h2{margin-top:32px}.estreita th:first-child,.estreita td:first-child{padding-left:5px}}
+.ir{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.ir button{font:inherit;font-size:.9rem;font-weight:600;cursor:pointer;color:var(--verde);background:var(--sup);border:1px solid var(--s1);border-radius:99px;padding:7px 14px}
+.ir button:hover{background:#ffcc00;border-color:#ffcc00;color:#0a3a1e}
+main h2[id]{scroll-margin-top:150px}

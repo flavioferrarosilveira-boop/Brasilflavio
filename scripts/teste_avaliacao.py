@@ -154,6 +154,28 @@ class Testes(unittest.TestCase):
 
 
 class Novas(unittest.TestCase):
+    def test_energia_soma_por_mes(self):
+        import ramos
+        c = "id_subsistema;din_instante;val_gerhidraulica;val_gertermica;val_gereolica;val_gersolar\n"
+        d, fim = ramos.somar_ons("\ufeff" + c + "SIN;2026-01-01 00:00:00;1000;500;;0\nSIN;2026-01-31 23:00:00;1000;500;200;0\n")
+        self.assertEqual(d["SIN"]["2026-01"], {"agua": 2.0, "termica": 1.0, "vento": .2, "sol": 0})
+        self.assertEqual(fim, "2026-01-31")
+
+    def test_anp_ignora_meses_vazios(self):
+        import ramos
+        c = "ANO;MÊS;UNIDADE DA FEDERAÇÃO;PRODUTO;VENDAS\n"
+        t = c + "".join(f"{a};{m};GOIAS;GLP;1.000,5\n" for a in (2025, 2026) for m in ("JAN", "FEV")) + "2025;MAR;GOIAS;GLP;10\n2026;MAR;GOIAS;GLP;0\n"
+        g = ramos.grupo(t, "VENDAS", {"GLP": "Gás"})
+        self.assertEqual(g["ate"], "2026-02")
+        self.assertEqual(g["itens"]["Gás"]["ano"], [2001.0, 2001.0])
+        self.assertEqual(list(g["itens"]["Gás"]["ufs"]), ["Goiás"])
+        self.assertEqual(g["itens"]["Gás"]["anual"], {"2025": 2011.0})
+
+    def test_municipios_casa_nomes(self):
+        import municipios as m
+        ids = {m.chave("Paraty - RJ"): "1", m.chave("Mogi Mirim - SP"): "2"}
+        self.assertEqual(m.casar({"Parati - RJ": 5, "Mogi-Mirim - SP": 7, "Exterior - EX": 9}, ids), ({"1": 5, "2": 7}, {"Exterior - EX": 9}))
+
     def test_fechamento_le_a_cotacao_de_venda(self):
         import moeda
         r = moeda.ler_fechamento("28/12/2026;220;A;USD;5,66850000;5,66910000;1;1\n28/12/2026;999;A;XXX;1;1;1;1\n28/12/2026;470;A;JPY;0,0348;0,03488;162;163\n")

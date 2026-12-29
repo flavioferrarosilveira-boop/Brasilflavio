@@ -125,7 +125,7 @@ function barras(o) {
   const desenha = () => {
     /* nome comprido demais para a tela: vai em cima da barra, não ao lado */
     const L = Math.max(260, caixa.clientWidth), larguraNome = Math.max(...val.map(i => i.nome.length)) * 6.9 + 10, cima = larguraNome > L * .52;
-    const topo = cima ? 17 : 0, alt = (o.linha || 27) + topo, A = val.length * alt + 4, bd = val.some(i => bandeira(i.pais || i.nome)) ? 25 : 0, esq = cima ? 0 : larguraNome + bd;
+    const topo = cima ? 17 : 0, alt = (o.linha || 27) + topo, A = val.length * alt + 4, bd = val.some(i => bandeira(i.pais ?? i.nome)) ? 25 : 0, esq = cima ? 0 : larguraNome + bd;
     const rot = Math.max(...val.map(i => fmt(i.valor).length)) * 7 + 12;
     const a = esq + (mi < 0 ? rot : 0), b = L - (ma > 0 ? rot : 4), X = v => a + (v - mi) * (b - a) / ((ma - mi) || 1);
     const svg = s("svg", { viewBox: `0 0 ${L} ${A}`, height: A, role: "group", "aria-label": o.titulo });
@@ -137,7 +137,7 @@ function barras(o) {
       g.append(s("rect", { x: 0, y: y - 4 - topo, width: L, height: alt, fill: "transparent" }), s("path", { d, fill: cor }),
         s("text", { x: bd, y: cima ? y - 5 : y + e / 2 + 4, class: it.destaque ? "forte" : "" }, it.nome),
         s("text", { x: neg ? z - w - 5 : z + w + 5, y: y + e / 2 + 4, "text-anchor": neg ? "end" : "start", class: it.destaque ? "forte" : "" }, fmt(it.valor)));
-      const bn = BANDEIRA[it.pais || it.nome], by = cima ? y - 15 : y + e / 2 - 6;
+      const bn = BANDEIRA[it.pais ?? it.nome], by = cima ? y - 15 : y + e / 2 - 6;
       if (bn) g.append(s("image", { href: bn, x: 0, y: by, width: 18, height: 12.6, preserveAspectRatio: "none", "aria-hidden": "true" }), s("rect", { x: .25, y: by + .25, width: 17.5, height: 12.1, rx: 1.5, class: "bfio" }));
       const mostra = ev => { const q = g.getBoundingClientRect(); dica.mostra(ev.clientX || q.left + 80, ev.clientY || q.top, it.nome, [{ valor: fmt(it.valor) }, ...(it.extra ? [{ valor: "", nome: it.extra }] : [])]); };
       g.addEventListener("pointermove", mostra); g.addEventListener("focus", mostra);
