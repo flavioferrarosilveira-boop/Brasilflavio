@@ -129,6 +129,9 @@ class Testes(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "fora do ar"):
             comum.baixar("https://fora.exemplo/x")
         self.assertEqual(assembleias.com_prazo(lambda k: time.sleep(5) if k == "lento" else k, ["lento", "ok"], 0.2), {"ok": "ok"})
+        p = """(152 itens)<div onclick='onCardClick("/Legislativo/DetalhesProposicao?IdProposicao=9&tipo=X")' class='card-proposicao'><h3 style="a">DEP. JOSÉ DA SILVA</h3><span>PROJETO DE LEI ORDIN&#193;RIA N&#186; 7/2026, DE 03/12/2026</span><p>Altera a Lei do ICMS.</p></div>"""
+        total, vistos, r = assembleias.ler_para(p)
+        self.assertEqual((total, vistos, r[0]["data"], r[0]["titulo"], r[0]["autor"]), (152, 1, "2026-12-03", "Projeto de lei 7/2026", "José da Silva"))
         t = "LEITURA DE MENSAGENS N.º:127/2026 - Autoria do Poder Executivo - Projeto de Lei oriundo da Mensagem n.º 9.622/2026 – Altera a Lei Orçamentária para o exercício de 2026.128/2026 - Autoria do Poder Executivo - Projeto de Lei oriundo da Mensagem n.º 9.623/2026 – Declara algo.LEITURA DE REQUERIMENTOS:Projeto de Lei n.º 1/2026"
         r = assembleias.ler_ceara(t, "2026-12-22", "431")
         self.assertEqual((len(r), r[0]["resumo"], r[0]["autor"], r[1]), (2, "Altera a Lei Orçamentária para o exercício de 2026.", "Poder Executivo", None))

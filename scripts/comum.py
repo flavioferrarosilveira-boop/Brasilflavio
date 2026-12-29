@@ -17,16 +17,16 @@ LIMITE_QUEDAS = 3
 
 
 def baixar(url, corpo=None, tentativas=3, espera=60, codificacao="utf-8", certificado=None):
-    """Baixa uma URL (POST em JSON quando há corpo) e devolve o texto.
+    """Baixa uma URL (POST quando há corpo: bytes vão como formulário, o resto como JSON) e devolve o texto.
     `certificado`: intermediário que o site esquece de enviar; a verificação até a raiz continua valendo."""
     seguro = None
     if certificado:
         seguro = ssl.create_default_context()
         seguro.load_verify_locations(os.path.join(os.path.dirname(__file__), "certificados", certificado))
-    dados = json.dumps(corpo).encode() if corpo is not None else None
+    dados = corpo if isinstance(corpo, bytes) or corpo is None else json.dumps(corpo).encode()
     cab = {"User-Agent": UA, "Accept": "application/json, text/html;q=0.9, */*;q=0.5"}
     if dados:
-        cab["Content-Type"] = "application/json"
+        cab["Content-Type"] = "application/x-www-form-urlencoded" if isinstance(corpo, bytes) else "application/json"
     erro, servidor, fora = None, url.split("/")[2], True
     if QUEDAS.get(servidor, 0) >= LIMITE_QUEDAS:
         raise RuntimeError(f"{servidor} está fora do ar; ficam os dados anteriores")

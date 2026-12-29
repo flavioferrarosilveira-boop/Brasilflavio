@@ -1,7 +1,9 @@
 """Projetos de lei com tema econômico nas assembleias estaduais que publicam dados legíveis por máquina."""
-import html, json, re, time, urllib.request
+import html, json, re, time, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
-from datetime import timedelta
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
+from threading import Semaphore
 from atos import _curto, classificar, limpo
 from comum import UA, agora, baixar, baixar_json, com_prazo, gravar, ler
 
@@ -220,6 +222,91 @@ def ceara(corte):
     return sum(n for _, n in sessoes.values()), list(projetos.values()), {"sessoes": sessoes} | ({"parcial": "O painel ainda está lendo as sessões mais antigas; a lista se completa nos próximos dias."} if falta else {})
 
 
+TIPOS_PA = {"PROJETO DE LEI ORDINÁRIA": "Projeto de lei", "PROJETO DE LEI COMPLEMENTAR": "Projeto de lei complementar", "PROJETO DE EMENDA CONSTITUCIONAL": "Proposta de emenda à Constituição"}
+
+
+def ler_para(pagina):
+    """(total da pesquisa, itens mostrados, [projetos com tema econômico])"""
+    pagina = html.unescape(pagina)
+    total = re.search(r"\((\d+) ite", pagina)
+    itens = re.findall(r"IdProposicao=(\d+)[^>]*class='card-proposicao'><h3[^>]*>(.*?)</h3><span>([^<]*?) Nº (\d+)/(\d{4}), DE (\d\d)/(\d\d)/(\d{4})</span><p>(.*?)</p>", pagina, re.S)
+    r = [montar(f"{tipo[11:].replace(' ', '')[:8]}{num}-{ano}", f"{a}-{m}-{d}", f"{TIPOS_PA[tipo]} {int(num)}/{ano}", sem_marcas(ementa), None,
+                f"https://www.alepa.pa.gov.br/Legislativo/DetalhesProposicao?IdProposicao={elo}", nome_proprio(re.sub(r"^DEP\. ", "", sem_marcas(autor)))[:120] or None)
+         for elo, autor, tipo, num, ano, d, m, a, ementa in itens if tipo in TIPOS_PA]
+    return int(total[1]) if total else len(itens), len(itens), [x for x in r if x]
+
+
+def para(corte):
+    """A pesquisa mostra 10 itens por vez: pede períodos curtos, guarda os já lidos e relê só os das últimas duas semanas."""
+    antes = (ler("assembleias.json", {}) or {}).get("estados", {}).get("PA", {})
+    projetos = {p["id"]: p for p in antes.get("projetos", []) if p["data"] >= corte}
+    hoje, dia, comeco = agora().date(), timedelta(days=1), time.monotonic()
+    limite = date.fromisoformat(corte)
+    lidas = {k: v for k, v in antes.get("periodos", {}).items() if k[2:12] >= str(limite - 5 * dia)}
+    base = date(2026, 1, 1)
+    fila, d = [("4", limite, hoje), ("2", limite, hoje)], base + (hoje - base).days // 5 * 5 * dia
+    while d + 4 * dia >= limite:
+        if d + 4 * dia >= hoje - 14 * dia or lidas.get(f"3 {d}", -1) < 0:
+            fila.append(("3", d, d + 4 * dia))
+        d -= 5 * dia
+    fila.sort(key=lambda x: x[0] != "3" or lidas.get(f"3 {x[1]}", -1) >= 0)  # primeiro o que ainda falta ler
+    completas = True
+
+    vaga = Semaphore(4)
+
+    def baixar_lista(tipo, i, f, numero=""):
+        with vaga:
+            if time.monotonic() - comeco > 62:
+                raise RuntimeError("fica para a próxima coleta")
+            return baixar("https://www.alepa.pa.gov.br/Legislativo/Proposicoes", urllib.parse.urlencode({"ComboBoxTipoProposicao": tipo, "DataInicio": f"{i:%d/%m/%Y}", "DataFim": f"{f:%d/%m/%Y}", "Numero": numero}).encode(), tentativas=1, espera=30)
+
+    def pesquisar(tipo, i, f):
+        """(quantos projetos, projetos econômicos, {número: dia} dos que o site não mostrou)"""
+        t = baixar_lista(tipo, i, f)
+        total, vistos, itens = ler_para(t)
+        if total <= vistos:
+            return total, itens, {}
+        if i < f:  # não coube: divide o período em dois
+            meio = i + (f - i) // 2
+            with ThreadPoolExecutor(2) as metades:
+                a, b = metades.map(lambda x: pesquisar(tipo, *x), ((i, meio), (meio + dia, f)))
+            if a[0] + b[0] < total:
+                raise RuntimeError("o site respondeu incompleto")
+            return a[0] + b[0], a[1] + b[1], a[2] | b[2]
+        menor = min(int(n) for n in re.findall(r" Nº (\d+)/\d{4}, DE", html.unescape(t)))
+        return total, itens, {str(n): str(i) for n in range(menor - 1, menor - 1 - (total - vistos), -1)}
+
+    def tentar(fn, *x):
+        try:
+            return x, fn(*x)
+        except (RuntimeError, OSError):
+            return x, None
+
+    faltam = {n: d for n, d in antes.get("faltam", {}).items() if d >= corte}
+    avulsos = {n: d for n, d in antes.get("avulsos", {}).items() if d >= corte}
+    with ThreadPoolExecutor(4) as grupo:
+        for (tipo, i, f), r in grupo.map(lambda x: tentar(pesquisar, *x), fila):
+            if not r:
+                completas = False
+                continue
+            total, itens, fora = r
+            # o site às vezes responde "nenhuma" por engano: vazio só vale na segunda vez (-1 = a confirmar) e a conta nunca diminui
+            k = f"{tipo} {i if tipo == '3' else hoje}"
+            lidas[k] = max(total or (0 if k in lidas else -1), lidas.get(k, -1))
+            projetos.update((p["id"], p) for p in itens if p["data"] >= corte)
+            faltam.update((n, d) for n, d in fora.items() if n not in avulsos)
+        # dias com mais de 10 projetos: busca pelo número os que o site não mostrou
+        for (n, d), r in grupo.map(lambda x: tentar(lambda n, d: ler_para(baixar_lista("3", date.fromisoformat(d), date.fromisoformat(d), n)), *x), list(faltam.items())):
+            if r and r[1]:
+                avulsos[n] = faltam.pop(n)
+                projetos.update((p["id"], p) for p in r[2])
+    lidas = {k: v for k, v in lidas.items() if k[0] == "3" or k == max(x for x in lidas if x[0] == k[0])}
+    if not lidas:
+        raise RuntimeError("nenhum período lido")
+    aviso = {} if completas and not faltam else {"parcial": "O painel ainda está lendo os projetos mais antigos; a lista se completa nos próximos dias."}
+    return sum(max(0, v) for v in lidas.values()) - len(faltam), list(projetos.values()), {"periodos": lidas, "faltam": faltam, "avulsos": avulsos} | aviso
+
+
 def pernambuco(corte):
     lidos, r = 0, []
     for p in ET.fromstring(baixar(f"https://dadosabertos.alepe.pe.gov.br/api/v1/proposicoes/projetos/?ano={agora().year}", tentativas=2, espera=25).encode()):
@@ -234,7 +321,7 @@ def pernambuco(corte):
 
 
 PRAZO = 100  # segundos para todas as assembleias
-FONTES = {**{uf: (lambda c, s=s: sapl(s, c)) for uf, s in SAPL.items()}, "DF": distrito_federal, "MG": minas_gerais, "CE": ceara, "RJ": rio_de_janeiro, "SC": santa_catarina, "SP": sao_paulo, "PE": pernambuco}
+FONTES = {**{uf: (lambda c, s=s: sapl(s, c)) for uf, s in SAPL.items()}, "DF": distrito_federal, "MG": minas_gerais, "CE": ceara, "PA": para, "RJ": rio_de_janeiro, "SC": santa_catarina, "SP": sao_paulo, "PE": pernambuco}
 
 
 def coletar(status):
