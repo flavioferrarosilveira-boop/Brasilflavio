@@ -154,6 +154,32 @@ class Testes(unittest.TestCase):
 
 
 class Novas(unittest.TestCase):
+    def test_sinesp_le_planilha_e_soma(self):
+        import io
+        import zipfile
+        import sinesp
+        cel = lambda c, n, v: f'<c r="{c}{n}" t="inlineStr"><is><t>{v}</t></is></c>'
+        cab = "".join(cel(c, 1, v) for c, v in zip("ABCDEF", ["uf", "municipio", "evento", "data_referencia", "total_vitima", "total"]))
+        lin = lambda n, v: cel("A", n, "SP") + cel("B", n, "EMBU &amp; CIA") + cel("C", n, "Homicídio doloso") + f'<c r="D{n}" s="1" t="n"><v>46023</v></c><c r="E{n}" t="n"><v>{v}</v></c>'
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w") as z:
+            z.writestr("xl/worksheets/sheet1.xml", f'<worksheet><sheetData><row r="1">{cab}</row><row r="2">{lin(2, 3)}</row><row r="3">{lin(3, 4)}</row></sheetData></worksheet>')
+        r, c = sinesp.somar(b)
+        self.assertEqual(r["Homicídio doloso"]["SP"]["2026-01"][0], 7)
+        self.assertEqual(c, {("SP", "EMBU & CIA"): {"2026-01": 7.0}})
+
+    def test_seguranca_tira_peso_digitado_errado(self):
+        import seguranca as s
+        m = {"2026": {"cocaina": {"GO": [100, 498776], "SP": [8000, 6000]}}}
+        self.assertEqual(s.limpar_erros(m, "cocaina"), [["cocaina", "GO", "2026-02", 498776]])
+        self.assertEqual(m["2026"]["cocaina"]["GO"], [100, 0])
+        self.assertEqual(s.limpar_erros(m, "cocaina"), [])
+
+    def test_presos_separa_domiciliar(self):
+        import seguranca as s
+        c = "UF;Tipo de Recolhimento;1.3 Capacidade do estabelecimento | Masculino | Total;1.3 Capacidade do estabelecimento | Feminino | Total;4.1 População prisional | Presos provisórios (sem condenação) | Total;4.1 População prisional | Total\n"
+        self.assertEqual(s.somar_presos(c + "AC;Cela física;10;5;4;20\nAC;Domiciliar sem monitoramento eletrônico;0;0;0;7\n"), {"AC": [20, 15, 4, 7]})
+
     def test_energia_soma_por_mes(self):
         import ramos
         c = "id_subsistema;din_instante;val_gerhidraulica;val_gertermica;val_gereolica;val_gersolar\n"

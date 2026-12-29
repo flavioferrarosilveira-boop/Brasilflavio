@@ -1,6 +1,6 @@
 "use strict";
 const D = {}, ABAS = [["resumo", "Visão geral"], ["inflacao", "Inflação"], ["emprego", "Emprego"], ["setores", "Setores"], ["gastos", "Gasto do governo"], ["contas", "Contas dos estados"], ["pobreza", "Pobreza e fome"], ["mercado", "Bolsa e risco-país"], ["ano", "Este ano × ano anterior"], ["futuro", "Próximos 4 anos"], ["estados", "Estados"], ["municipios", "Municípios"],
-  ["comercio", "Comércio exterior"], ["brics", "BRICS"], ["moeda", "Moeda"], ["turismo", "Turismo"], ["mundo", "Brasil no G20"], ["indicadores", "Indicadores"], ["leis", "Leis e atos"], ["assembleias", "Leis nos estados"], ["fontes", "Fontes e método"]];
+  ["comercio", "Comércio exterior"], ["brics", "BRICS"], ["moeda", "Moeda"], ["turismo", "Turismo"], ["mundo", "Brasil no G20"], ["indicadores", "Indicadores"], ["leis", "Leis e atos"], ["assembleias", "Leis nos estados"], ["fontes", "Fontes e método"], ["seguranca", "Segurança"]];
 const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const nf = (v, c = 0) => (Math.abs(v) < 0.5 * 10 ** -c ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
 const ESC = { "R$ mi": ["R$ ", 1e6], "US$ mi": ["US$ ", 1e6], "R$ bi": ["R$ ", 1e9], "US$ bi": ["US$ ", 1e9], "vínculos": ["", 1], "habitantes": ["", 1] };
@@ -31,7 +31,7 @@ const seletor = (rot, ops, atual, muda, comBandeira = true) => {
   return h("label", {}, h("span", {}, rot, b), h("select", { onchange: e => { poe(e.target.value); muda(e.target.value); } }, ops.map(([v, t]) => h("option", { value: v, selected: v === atual }, t))));
 };
 
-const SOBRE = { municipios: "Cidades mais ricas e em alta, por estado", brics: "O peso do Brasil, membros e parceiros", moeda: "O real, a inflação e o dólar", turismo: "Estrangeiros aqui e brasileiros lá fora", assembleias: "Projetos em algumas assembleias", mercado: "Ibovespa, nota de crédito e juros do governo", pobreza: "Quem vive com menos, em cada estado", emprego: "Contratações e demissões com carteira", inflacao: "Alimentos, luz, gasolina e cada produto", setores: "Energia, combustíveis, indústria, campo e serviços", gastos: "Saúde, educação, Previdência e juros", contas: "Dívida, salários, ICMS e investimento", ano: "O que mudou em um ano", futuro: "Projeções até 2030", estados: "Mapa, ricos e pobres", comercio: "Importação e exportação", mundo: "Posição entre os países", indicadores: "Todos os gráficos", leis: "Diário Oficial e Congresso", fontes: "De onde vêm os números" };
+const SOBRE = { seguranca: "Crimes, investimento, presídios e cidades", municipios: "Cidades mais ricas e em alta, por estado", brics: "O peso do Brasil, membros e parceiros", moeda: "O real, a inflação e o dólar", turismo: "Estrangeiros aqui e brasileiros lá fora", assembleias: "Projetos em algumas assembleias", mercado: "Ibovespa, nota de crédito e juros do governo", pobreza: "Quem vive com menos, em cada estado", emprego: "Contratações e demissões com carteira", inflacao: "Alimentos, luz, gasolina e cada produto", setores: "Energia, combustíveis, indústria, campo e serviços", gastos: "Saúde, educação, Previdência e juros", contas: "Dívida, salários, ICMS e investimento", ano: "O que mudou em um ano", futuro: "Projeções até 2030", estados: "Mapa, ricos e pobres", comercio: "Importação e exportação", mundo: "Posição entre os países", indicadores: "Todos os gráficos", leis: "Diário Oficial e Congresso", fontes: "De onde vêm os números" };
 
 /* ---------- Visão geral ---------- */
 function resumo() {
@@ -72,7 +72,7 @@ function resumo() {
   if (pr) out.push(h("h2", {}, "Na pobreza e na fome"), h("p", {}, pr, " ", h("a", { href: "#pobreza" }, "Ver por estado")));
   const me = mercadoResumo();
   if (me) out.push(h("h2", {}, "Na Bolsa e no risco do país"), h("p", {}, me, " ", h("a", { href: "#mercado" }, "Ver a Bolsa e a nota do Brasil")));
-  for (const [k, nome, fn, ver] of [["setores", "Na energia e nos combustíveis", energiaResumo, "Ver energia, combustíveis e todos os setores"], ["moeda", "No valor do real", moedaResumo, "Ver a moeda e o poder de compra"], ["brics", "No BRICS", bricsResumo, "Ver o Brasil no BRICS"], ["turismo", "No turismo", turismoResumo, "Ver o turismo"]]) {
+  for (const [k, nome, fn, ver] of [["setores", "Na energia e nos combustíveis", energiaResumo, "Ver energia, combustíveis e todos os setores"], ["moeda", "No valor do real", moedaResumo, "Ver a moeda e o poder de compra"], ["brics", "No BRICS", bricsResumo, "Ver o Brasil no BRICS"], ["turismo", "No turismo", turismoResumo, "Ver o turismo"], ["seguranca", "Na segurança", segurancaResumo, "Ver crimes e investimento em segurança"]]) {
     const frase = fn();
     if (frase) out.push(h("h2", {}, nome), h("p", {}, frase, " ", h("a", { href: "#" + k }, ver)));
   }
@@ -725,7 +725,7 @@ function fontes() {
     f.length ? tabela(["Fonte", "Situação", "Detalhe"], [...ruins, ...f.filter(x => x.ok)].map(x => [x.fonte, h("span", { class: "sinal " + (x.ok ? "melhor" : "pior") }, x.ok ? "✓ certa" : "✕ falhou"), x.detalhe.length > 70 ? x.detalhe.slice(0, 70) + "…" : x.detalhe])) : null];
 }
 
-const TELAS = { resumo, ano, futuro, estados, municipios, inflacao, emprego, setores, gastos, contas, pobreza, mercado, comercio, brics, moeda, turismo, mundo, indicadores, leis, assembleias, fontes };
+const TELAS = { resumo, ano, futuro, estados, municipios, inflacao, emprego, setores, gastos, contas, pobreza, mercado, comercio, brics, moeda, turismo, mundo, indicadores, leis, assembleias, fontes, seguranca };
 function desenhar(topo = true) {
   const id = TELAS[location.hash.slice(1)] ? location.hash.slice(1) : "resumo", main = document.getElementById("conteudo"), y = scrollY;
   dica.some();
@@ -739,7 +739,7 @@ function desenhar(topo = true) {
 }
 addEventListener("hashchange", () => desenhar());
 (async () => {
-  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "inflacao", "caged", "setores", "gastos", "contas", "pobreza", "mercado", "assembleias", "brics", "moeda", "turismo", "ramos", "mapa", "atividades68"].map(async n => {
+  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "inflacao", "caged", "setores", "gastos", "contas", "pobreza", "mercado", "assembleias", "brics", "moeda", "turismo", "ramos", "seguranca", "mapa", "atividades68"].map(async n => {
     try { const r = await fetch(`${["mapa", "atividades68"].includes(n) ? "assets" : "data"}/${n}.json`, { cache: "no-cache" }); if (r.ok) D[n] = await r.json(); } catch { /* a tela avisa que falta o dado */ }
   }));
   const g = D.status?.gerado_em;
