@@ -201,6 +201,31 @@ class Novas(unittest.TestCase):
         v = c.ler_comercio([{"subHeadingCode": k, "metricFOB": "2e6", "metricKG": "1e6"} for k in ("720293", "720241", "310420", "120190")])
         self.assertEqual((v["niobio"], v["potassio"], v["soja"], v["total"], v["aco"]), ([2, 1], [2, 1], [2, 1], [8, 4], [0, 0]))
 
+    def test_programas_soma_sem_guardar_pessoas(self):
+        import json
+        import programas as p
+        a = lambda uf, nis, resp, per, v: {"UF": uf, "NIS BENEFICIÁRIO": nis, "NIS RESPONSÁVEL": resp, "NOME BENEFICIÁRIO": "FULANO", "TIPO INCENTIVO": "Frequência", "PERÍODO INCENTIVO": per, "VALOR PARCELA": v}
+        # responsável 7: dois irmãos em abril, um deles também com março atrasado
+        r = p.somar_alunos([a("SP", "1", "", "Abril", "200,00"), a("SP", "1", "", "Março", "200,00"), a("SP", "", "7", "Abril", "200,00"), a("SP", "", "7", "Abril", "200,00"),
+                            a("SP", "", "7", "Março", "200,00"), a("SP", "3", "", "Abril", "-1000,00"), a("AC", "", "8", "Abril", "225,00")])
+        self.assertEqual({k: v[0] for k, v in r.items()}, {"SP": 3, "AC": 1})
+        self.assertNotIn("FULANO", json.dumps(r))
+        d = lambda c, v, x="0,00": {"Código Ação": c, "Valor Pago (R$)": v, "Valor Restos a Pagar Pagos (R$)": x}
+        g = p.somar_despesas([d("20YR", "1000000,00", "500000,00"), d("20YS", "500000,00"), d("00XF", "3000000,00"), d("9999", "7000000,00")])
+        self.assertEqual((g["farmacia"], g["moradia_credito"], g["moradia"]), (2.0, 3.0, 0.0))
+
+    def test_programas_familias_do_gas(self):
+        import programas as p
+        self.assertEqual(p.ler_familias_gas("15.000.906 famílias beneficiárias no Brasil em dezembro de 2026 / 4.788 municípios"), {"mes": "2026-12", "familias": 15000906})
+        self.assertIsNone(p.ler_familias_gas("cerca de 15 milhões de famílias"))
+
+    def test_programas_casas_sem_canceladas(self):
+        import programas as p
+        f = [{"num_ano_financiamento": "2025", "qtd_uh_financiadas": "1.200", "vlr_financiamento": "2.000.000,5", "vlr_subsidio": "500.000", "txt_uf": "SP"}]
+        o = lambda s, n: {"dt_assinatura": "05/08/2025", "txt_situacao_empreendimento": s, "qtd_uh": n, "qtd_uh_entregues": "0", "val_contratado_total": "1.000.000", "txt_sigla_uf": "SP"}
+        r = p.somar_casas(f, [o("Não Concluído", "300"), o("Distratado/Cancelado", "50")])
+        self.assertEqual((r["fgts"]["2025"], r["ogu"]["2025"][0], r["ufs"]["SP"]["2025"]), ([1200, 2.0, .5], 300, [1200, 300]))
+
     def test_seguranca_tira_peso_digitado_errado(self):
         import seguranca as s
         m = {"2026": {"cocaina": {"GO": [100, 498776], "SP": [8000, 6000]}}}
