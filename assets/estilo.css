@@ -162,3 +162,8 @@ footer.faixa{max-width:none;background:#1f3f8f;color:#fff;border-top:4px solid #
 .ir button{font:inherit;font-size:.9rem;font-weight:600;cursor:pointer;color:var(--verde);background:var(--sup);border:1px solid var(--s1);border-radius:99px;padding:7px 14px}
 .ir button:hover{background:#ffcc00;border-color:#ffcc00;color:#0a3a1e}
 main h2[id]{scroll-margin-top:150px}
+.chao{fill:var(--r1);stroke:var(--sup);stroke-width:1.4;stroke-linejoin:round}
+.chao.longe{opacity:.4}
+.cid{fill:var(--s3);fill-opacity:.72;stroke:var(--sup);stroke-width:1}
+.cid.sel{fill:#ffcc00;fill-opacity:1;stroke:var(--s3);stroke-width:2}
+.mapa.cidades svg{overflow:hidden}

@@ -288,7 +288,7 @@ function atividadesSetor() {
 }
 
 /* ---------- Municípios ---------- */
-let munUf = "SP", cidMet = "pib", munPop = "20000", munId = null, munCarga = null;
+let munUf = "SP", cidMet = "pib", munPop = "20000", munId = null, mapUf = "", mapMet = "pib", mapN = "100", munCarga = null;
 const MUN = { pib: ["Tamanho da economia (PIB)", "R$ mi", 1], per_capita: ["PIB por pessoa", "R$", 0], cresce: ["Crescimento em 5 anos", "%", 1], exp: ["Exportação neste ano", "US$ mi", 1], ganho: ["Aumento da exportação em um ano", "US$ mi", 1], salario: ["Salário médio", "R$", 0], vagas: ["Empregos formais a mais em um ano", "", 0], pop: ["População", "", 0] };
 const VIVE = { agro: "campo", industria: "indústria", servicos: "comércio e serviços", governo: "serviço público" };
 function prepararMunicipios(M) {
@@ -304,7 +304,8 @@ function prepararMunicipios(M) {
 function municipios() {
   const tit = h("h1", {}, "As cidades que movem o Brasil"), M = D.municipios;
   if (!M) {
-    munCarga ??= fetch("data/municipios.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : Promise.reject()).then(m => { D.municipios = prepararMunicipios(m); }).catch(() => { munCarga = "erro"; }).then(() => { if (location.hash === "#municipios") desenhar(false); });
+    const pega = u => fetch(u, { cache: "no-cache" }).then(r => r.ok ? r.json() : Promise.reject());
+    munCarga ??= Promise.all([pega("data/municipios.json"), pega("assets/cidades.json").catch(() => null)]).then(([m, c]) => { D.cidades = c; D.municipios = prepararMunicipios(m); }).catch(() => { munCarga = "erro"; }).then(() => { if (location.hash === "#municipios") desenhar(false); });
     return [tit, munCarga === "erro" ? vazio() : h("p", { class: "fraco" }, "Carregando os 5.570 municípios…")];
   }
   const L = M.itens, U = Object.fromEntries(Object.entries(D.estados.ufs).map(([k, u]) => [k, u.nome])), quando = `jan–${MES[+M.comex_ate.slice(5) - 1]} de ${M.comex_ate.slice(0, 4)}`;
@@ -323,7 +324,8 @@ function municipios() {
   const linhasUf = ord(gUf, cidMet).slice(0, 15);
   return [tit, h("p", {}, `O Brasil tem ${nf(L.length, 0)} municípios, mas só ${metade} produzem metade de toda a riqueza. ${br[0].nome} sozinha faz ${nf(br[0].pib / totPib * 100, 1)}% do PIB, seguida de ${br[1].nome} (${nf(br[1].pib / totPib * 100, 1)}%) e ${br[2].nome} (${nf(br[2].pib / totPib * 100, 1)}%).`),
     h("p", { class: "fraco peq" }, `O PIB das cidades sai com atraso: o mais recente é o de ${M.ano_pib}. Para mostrar o que acontece agora, a aba usa a exportação de ${quando}. População de ${M.ano_pop}.`),
-    irPara([["mun-uf", "Ver por estado"], ["mun-cidade", "Procurar uma cidade"], ["mun-campeas", "As campeãs de cada estado"], ["mun-br", "Ranking do Brasil"]]),
+    irPara([D.cidades && D.mapa && ["mun-mapa", "Mapa das cidades"], ["mun-uf", "Ver por estado"], ["mun-cidade", "Procurar uma cidade"], ["mun-campeas", "As campeãs de cada estado"], ["mun-br", "Ranking do Brasil"]].filter(Boolean)),
+    mapaCidades(g, U, val, filtroPop, x => { munUf = x.uf; munId = x.id; desenhar(false); document.getElementById("mun-cidade")?.scrollIntoView({ behavior: "smooth" }); }, quando),
     h("h2", { id: "mun-uf" }, "As cidades mais fortes de cada estado"),
     h("div", { class: "filtros" }, seletor("Estado", Object.entries(U).sort((a, b) => a[1].localeCompare(b[1])), munUf, v => { munUf = v; munId = null; desenhar(false); }), seletor("Ordenar por", Object.entries(MUN).map(([k, v]) => [k, v[0]]), cidMet, v => { cidMet = v; desenhar(false); }), filtroPop()),
     h("h3", {}, U[munUf]), h("p", { class: "fraco peq" }, `${doUf.length} ${doUf.length > 1 ? "municípios" : "município"}. Mostra até 15. Exportação de ${quando}; serviços incluem o comércio.`),
@@ -337,10 +339,58 @@ function municipios() {
     tabela(["Estado", "Maior PIB", "Maior PIB por pessoa", "Mais cresceu em 5 anos", "Mais exporta no ano"], Object.entries(U).sort((a, b) => a[1].localeCompare(b[1])).map(([k, n]) => { const t = L.filter(x => x.uf === k), q = t.filter(x => x.pop >= min); return [n, camp(t, "pib"), camp(q, "per_capita"), camp(q, "cresce"), camp(t, "exp")]; })),
     h("h2", { id: "mun-br" }, "Ranking do Brasil"), h("div", { class: "filtros" }, filtroPop()),
     h("div", { class: "grade dois" }, bar("pib", g, 15, 1), bar("per_capita", g, 15, 1)), h("div", { class: "grade dois" }, bar("cresce", g, 15, 1), bar("exp", g, 15, 1)), h("div", { class: "grade dois" }, bar("ganho", g, 15, 1), bar("vagas", g, 15, 1)),
-    h("p", { class: "fraco peq", style: "margin-top:12px" }, "Fontes: ", elo("PIB dos municípios", "https://sidra.ibge.gov.br/tabela/5938"), ", ", elo("população", "https://sidra.ibge.gov.br/tabela/6579"), " e ", elo("empregos e salários", "https://sidra.ibge.gov.br/tabela/9509"), ", IBGE; ", elo("exportação e importação por município", "https://comexstat.mdic.gov.br/pt/municipio"), ", MDIC.")];
+    h("p", { class: "fraco peq", style: "margin-top:12px" }, "Fontes: ", elo("PIB dos municípios", "https://sidra.ibge.gov.br/tabela/5938"), ", ", elo("população", "https://sidra.ibge.gov.br/tabela/6579"), " e ", elo("empregos e salários", "https://sidra.ibge.gov.br/tabela/9509"), ", IBGE; ", elo("exportação e importação por município", "https://comexstat.mdic.gov.br/pt/municipio"), ", MDIC; ", elo("posição das cidades", "https://geoftp.ibge.gov.br/organizacao_do_territorio/estrutura_territorial/localidades/cadastro_de_localidades_selecionadas_2010/"), ", IBGE.")];
 }
 function energiaResumo() {
   const R = D.ramos, m = R?.energia?.mes, C = R?.combustiveis; if (!m || !C?.petroleo) return null;
   const G = R.energia.geracao.SIN, s = k => soma12(G, m, v => v[k]), l = s("agua") + s("vento") + s("sol"), P = C.petroleo.itens["Petróleo"];
   return `${nf(l / (l + s("termica")) * 100, 0)}% da energia elétrica dos últimos 12 meses veio da água, do vento e do sol. A produção de petróleo mudou ${pctS(muda(...P.ano))} no ano, até ${mesAno(C.petroleo.ate)}.`;
+}
+
+/* um círculo por cidade: a área do círculo é proporcional ao valor */
+function mapaCidades(lista, U, val, filtroPop, aoTocar, quando) {
+  if (!D.cidades || !D.mapa) return null;
+  const G = D.mapa, C = D.cidades.pontos, M = D.municipios, caixa = h("div", { class: "mapa cidades" });
+  const l = lista.filter(x => (!mapUf || x.uf === mapUf) && x[mapMet] > 0 && C[x.id]).sort((a, b) => b[mapMet] - a[mapMet]).slice(0, +mapN), onde = mapUf ? U[mapUf] : "Brasil";
+  const explica = { pib: `PIB de ${M.ano_pib}`, per_capita: `PIB por pessoa de ${M.ano_pib}, que não é a renda dos moradores`, cresce: `crescimento do PIB de ${M.ano_pib - 5} a ${M.ano_pib}, sem a inflação`, exp: `exportação de ${quando}`, salario: `salário médio de ${M.ano_emprego}` }[mapMet];
+  const desenha = () => {
+    let q = [0, 0, G.w, G.h];
+    if (mapUf) {
+      const n = (G.ufs[mapUf].d.match(/-?[\d.]+/g) || []).map(Number), xs = n.filter((_, i) => i % 2 === 0), ys = n.filter((_, i) => i % 2), a = Math.min(...xs), b = Math.min(...ys), w = Math.max(...xs) - a, k = Math.max(...ys) - b, f = Math.max(w, k) * .08;
+      q = [a - f, b - f, w + 2 * f, k + 2 * f];
+    }
+    const L = caixa.clientWidth, esc = Math.min(L / q[2], Math.max(L * .9, 420) / q[3]), A = q[3] * esc, dx = (L - q[2] * esc) / 2, X = x => (x - q[0]) * esc + dx, Y = y => (y - q[1]) * esc;
+    const svg = s("svg", { viewBox: `0 0 ${L} ${A}`, height: A, role: "img", "aria-label": `Mapa das cidades: ${MUN[mapMet][0]}, ${onde}. As dez primeiras estão na lista ao lado.` });
+    const terra = s("g", { transform: `translate(${X(0)} ${Y(0)}) scale(${esc})` });
+    for (const [k, g] of Object.entries(G.ufs)) terra.append(s("path", { d: g.d, class: "chao" + (mapUf && k !== mapUf ? " longe" : ""), "vector-effect": "non-scaling-stroke" }));
+    svg.append(terra);
+    const max = l[0]?.[mapMet] || 1, R = Math.min(L * .05, 32), pts = l.map(x => ({ x, cx: X(C[x.id][0]), cy: Y(C[x.id][1]), r: Math.max(2.5, R * Math.sqrt(x[mapMet] / max)) }));
+    for (const p of pts) svg.append(p.el = s("circle", { cx: p.cx, cy: p.cy, r: p.r, class: "cid" }));
+    /* nomes: só os que cabem sem encostar em outro nome */
+    const fs = L < 420 ? 10.5 : 12.5, postos = [];
+    for (const p of pts.slice(0, 25)) {
+      const w = p.x.nome.length * fs * .56, op = [[p.cx + p.r + 4, p.cy + 4], [p.cx - p.r - 4 - w, p.cy + 4], [p.cx - w / 2, p.cy - p.r - 4], [p.cx - w / 2, p.cy + p.r + fs + 1]];
+      const tenta = todos => op.find(([x, y]) => { const b = [x, y - fs, x + w, y + 3]; return b[0] > 2 && b[2] < L - 2 && b[1] > 0 && b[3] < A && !postos.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]) && !todos.some(o => o !== p && o.cx + o.r > b[0] && o.cx - o.r < b[2] && o.cy + o.r > b[1] && o.cy - o.r < b[3]); }), cabe = tenta(pts) || (p === pts[0] && tenta(pts.slice(0, 5)));
+      if (!cabe || postos.length >= (L < 420 ? 8 : 14)) continue;
+      postos.push([cabe[0], cabe[1] - fs, cabe[0] + w, cabe[1] + 3]);
+      svg.append(s("text", { x: cabe[0], y: cabe[1], class: "uft halo", style: `font-size:${fs}px`, "pointer-events": "none" }, p.x.nome));
+    }
+    /* toque: vale a cidade mais perto do dedo; dentro de vários círculos, a menor */
+    const perto = e => { const b = svg.getBoundingClientRect(), x = (e.clientX - b.left) * L / b.width, y = (e.clientY - b.top) * L / b.width; return pts.map(p => ({ p, d: Math.hypot(p.cx - x, p.cy - y) })).filter(o => o.d < o.p.r + 9).sort((a, b) => a.d - b.d)[0]?.p; };
+    let atual = null;
+    const larga = () => { atual?.el.classList.remove("sel"); atual = null; dica.some(); };
+    svg.addEventListener("pointermove", e => { const p = perto(e); if (p !== atual) { larga(); atual = p || null; p?.el.classList.add("sel"); } svg.style.cursor = p ? "pointer" : ""; if (p) dica.mostra(e.clientX, e.clientY, `${p.x.nome} (${p.x.uf})`, [{ valor: val(mapMet, p.x[mapMet]), nome: `· ${l.indexOf(p.x) + 1}º` }]); });
+    svg.addEventListener("pointerleave", larga);
+    svg.addEventListener("click", e => { const p = perto(e); if (p) { larga(); aoTocar(p.x); } });
+    caixa.replaceChildren(svg);
+  };
+  let larg = 0;
+  new ResizeObserver(() => { if (caixa.clientWidth && caixa.clientWidth !== larg) { larg = caixa.clientWidth; desenha(); } }).observe(caixa);
+  const mudou = f => v => { f(v); desenhar(false); };
+  return [h("h2", { id: "mun-mapa" }, "Mapa das cidades mais ricas"), h("div", { class: "filtros" },
+    seletor("Onde", [["", "Brasil"], ...Object.entries(U).sort((a, b) => a[1].localeCompare(b[1]))], mapUf, mudou(v => { mapUf = v; })), seletor("O que mostrar", ["pib", "per_capita", "cresce", "exp", "salario"].map(k => [k, MUN[k][0]]), mapMet, mudou(v => { mapMet = v; })),
+    seletor("Quantas cidades", [["50", "As 50 primeiras"], ["100", "As 100 primeiras"], ["300", "As 300 primeiras"]], mapN, mudou(v => { mapN = v; })), filtroPop()),
+    h("section", { class: "cartao" }, h("h3", {}, `${MUN[mapMet][0]}: ${onde}`), h("p", { class: "fraco peq" }, `Quanto maior o círculo, maior o valor: ${explica}. ${l.length > 1 ? `Mostra ${l.length} cidades. ` : ""}Toque em um círculo para abrir a ficha da cidade.`),
+      l.length ? h("div", { class: "mapalado" }, caixa, h("div", {}, h("h4", {}, l.length > 1 ? "As primeiras colocadas" : "Cidade"), h("ol", { class: "ricos" }, l.slice(0, 10).map(x => h("li", {}, h("button", { type: "button", onclick: () => aoTocar(x) }, bandeira(U[x.uf]) || h("i"), h("span", {}, `${x.nome} (${x.uf})`), h("b", {}, val(mapMet, x[mapMet])))))),
+        lista.some(x => !C[x.id]) && (!mapUf || mapUf === "PE") && h("p", { class: "fraco peq" }, "Fernando de Noronha fica fora do desenho."))) : h("p", { class: "fraco" }, "Nenhuma cidade desse tamanho neste estado. Escolha outro tamanho."))];
 }
