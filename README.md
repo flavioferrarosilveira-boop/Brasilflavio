@@ -1,4 +1,4 @@
-# Brasil em Dia
+# Brasil em Dia: indicadores de evolução econômica
 
 Painel da economia do Brasil e dos estados, atualizado duas vezes por dia (08h17 e 18h43 de Brasília) com dados oficiais.
 
