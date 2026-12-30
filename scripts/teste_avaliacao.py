@@ -570,5 +570,26 @@ class Idh(unittest.TestCase):
             idh.ler_csv(t, ["BRA", "CHN"])
 
 
+class Dieta(unittest.TestCase):
+    def test_ler_series(self):
+        import dieta
+        x = lambda s, p, a, v: {"variable": [{"concept": "Country", "id": p}, {"concept": "Time", "id": "YR" + a}, {"concept": "Series", "id": s}], "value": v}
+        r = dieta.ler_series([x("CoHD_PPP", "BRA", "2025", 4.89), x("CoHD_PPP", "WLD", "2025", 4.7), x("CoHD_PPP", "VEN", "2025", None)])
+        self.assertEqual(r["ppc"], {"BRA": {"2025": 4.89}, "MUNDO": {"2025": 4.7}})
+        with self.assertRaises(RuntimeError):
+            dieta.conferir(r)
+
+
+class CodigosDoMdic(unittest.TestCase):
+    def test_codigo_mantem_o_zero(self):
+        import brics
+        antes = brics.baixar_json
+        brics.baixar_json = lambda *a, **k: {"data": {"list": [{"id": "063", "text": "Argentina"}]}}
+        try:
+            self.assertEqual(brics.codigos(), {"Argentina": "063"})
+        finally:
+            brics.baixar_json = antes
+
+
 if __name__ == "__main__":
     unittest.main()

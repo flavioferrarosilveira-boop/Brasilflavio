@@ -1,6 +1,6 @@
 "use strict";
 const D = {}, ABAS = [["resumo", "Visão geral"], ["inflacao", "Inflação"], ["emprego", "Emprego"], ["setores", "Setores"], ["gastos", "Gasto do governo"], ["contas", "Contas dos estados"], ["pobreza", "Pobreza e fome"], ["mercado", "Bolsa e risco-país"], ["ano", "Este ano × ano anterior"], ["futuro", "Próximos 4 anos"], ["estados", "Estados"], ["municipios", "Municípios"],
-  ["comercio", "Comércio exterior"], ["brics", "BRICS"], ["moeda", "Moeda"], ["turismo", "Turismo"], ["mundo", "Brasil no G20"], ["indicadores", "Indicadores"], ["seguranca", "Segurança"], ["social", "Programas sociais"], ["commodities", "Commodities"], ["relatorio", "Relatório final"], ["bancos", "FMI e Banco Mundial"], ["empresas", "Empresas"], ["arrecadacao", "Arrecadação"]];
+  ["comercio", "Comércio exterior"], ["brics", "BRICS"], ["mercosul", "Mercosul"], ["cesta", "Cesta básica"], ["moeda", "Moeda"], ["turismo", "Turismo"], ["mundo", "Brasil no G20"], ["indicadores", "Indicadores"], ["seguranca", "Segurança"], ["social", "Programas sociais"], ["commodities", "Commodities"], ["relatorio", "Relatório final"], ["bancos", "FMI e Banco Mundial"], ["empresas", "Empresas"], ["arrecadacao", "Arrecadação"]];
 /* Menu: Visão geral primeiro, o resto em ordem alfabética, e leis e fontes no fim */
 ABAS.splice(1, ABAS.length, ...ABAS.slice(1).sort((a, b) => a[1].localeCompare(b[1], "pt-BR")), ["assembleias", "Leis nos estados"], ["leis", "Leis e atos"], ["fontes", "Fontes"]);
 const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -38,7 +38,7 @@ const seletor = (rot, ops, atual, muda, comBandeira = true) => {
 /* mostra o detalhe só depois que a pessoa escolhe */
 const so = (escolha, aviso, f) => escolha ? f() : h("section", { class: "cartao escolha" }, aviso);
 const semDestaque = escolha => escolha ? "" : "var(--s1)";
-const SOBRE = { arrecadacao: "Tributos, autarquias, petróleo, estatais e mais", empresas: "Quantas abrem, quantas fecham e o porte", bancos: "O que eles preveem: melhora ou piora", relatorio: "Como o Brasil está e onde estará em 1 e 4 anos", social: "Bolsa Família, BPC, quem recebe e quanto custa", commodities: "Produção, consumo, comércio e reservas", seguranca: "Crimes, investimento, presídios e cidades", municipios: "Cidades mais ricas e em alta, por estado", brics: "O peso do Brasil, membros e parceiros", moeda: "O real, a inflação e o dólar", turismo: "Estrangeiros aqui e brasileiros lá fora", assembleias: "Projetos em algumas assembleias", mercado: "Ibovespa, nota de crédito e juros do governo", pobreza: "Quem vive com menos, em cada estado", emprego: "Contratações, demissões, mulheres e homens", inflacao: "Alimentos, luz, gasolina e cada produto", setores: "Energia, combustíveis, indústria, campo e serviços", gastos: "Presidência, Congresso, ciência e programa espacial", contas: "Dívida, salários, ICMS e investimento", ano: "O que mudou em um ano", futuro: "Projeções até 2030", estados: "Mapa, ricos e pobres", comercio: "Importação e exportação", mundo: "Posição entre os países", indicadores: "Todos os gráficos", leis: "Diário Oficial e Congresso", fontes: "De onde vêm os números" };
+const SOBRE = { mercosul: "Nossos negócios e como anda o bloco", cesta: "Por estado, no salário mínimo e em outros países", arrecadacao: "Tributos, autarquias, petróleo, estatais e mais", empresas: "Quantas abrem, quantas fecham e o porte", bancos: "O que eles preveem: melhora ou piora", relatorio: "Como o Brasil está e onde estará em 1 e 4 anos", social: "Bolsa Família, BPC, quem recebe e quanto custa", commodities: "Produção, consumo, comércio e reservas", seguranca: "Crimes, investimento, presídios e cidades", municipios: "Cidades mais ricas e em alta, por estado", brics: "O peso do Brasil, membros e parceiros", moeda: "O real, a inflação e o dólar", turismo: "Estrangeiros aqui e brasileiros lá fora", assembleias: "Projetos em algumas assembleias", mercado: "Ibovespa, nota de crédito e juros do governo", pobreza: "Quem vive com menos, em cada estado", emprego: "Contratações, demissões, mulheres e homens", inflacao: "Alimentos, luz, gasolina e cada produto", setores: "Energia, combustíveis, indústria, campo e serviços", gastos: "Presidência, Congresso, ciência e programa espacial", contas: "Dívida, salários, ICMS e investimento", ano: "O que mudou em um ano", futuro: "Projeções até 2030", estados: "Mapa, ricos e pobres", comercio: "Importação e exportação", mundo: "Posição entre os países", indicadores: "Todos os gráficos", leis: "Diário Oficial e Congresso", fontes: "De onde vêm os números" };
 
 /* ---------- Visão geral ---------- */
 function resumo() {
@@ -58,7 +58,7 @@ function resumo() {
       h("div", { class: "legenda" }, [["melhor", "#0a7f1c", "Melhoraram"], ["estavel", "#6d6d6d", "Estáveis"], ["pior", "#c42f30", "Pioraram"]].map(([, cor, t]) => h("span", {}, h("i", { class: "q", style: `background:${cor}` }), t))))),
   ...noticiasBloco(),
   ...termometroBloco(),
-  ...cestaBloco(),
+  cestaResumo() && [h("h2", { id: "cesta-resumo" }, "Cesta básica e salário mínimo"), h("p", {}, cestaResumo(), " ", h("a", { href: "#cesta" }, "Ver por estado e comparar com outros países"))],
   h("h2", {}, "Escolha o que quer ver"), h("nav", { class: "atalhos", "aria-label": "Partes do painel" }, ABAS.slice(1).map(([k, t]) => h("a", { href: "#" + k }, h("b", {}, t), h("span", {}, SOBRE[k])))),
   h("div", { class: "grade dois" }, cartao("O que melhorou em um ano", "melhor", "Nenhum indicador melhorou."), cartao("O que piorou em um ano", "pior", "Nenhum indicador piorou.")),
   h("h2", {}, "Números principais"), h("p", { class: "fraco" }, "Valor mais recente de cada fonte e variação sobre o mesmo período do ano anterior."),
@@ -84,7 +84,7 @@ function resumo() {
   if (pr) out.push(h("h2", {}, "Na pobreza e na fome"), h("p", {}, pr, " ", h("a", { href: "#pobreza" }, "Ver por estado")));
   const me = mercadoResumo();
   if (me) out.push(h("h2", {}, "Na Bolsa e no risco do país"), h("p", {}, me, " ", h("a", { href: "#mercado" }, "Ver a Bolsa e a nota do Brasil")));
-  for (const [k, nome, fn, ver] of [["setores", "Na energia e nos combustíveis", energiaResumo, "Ver energia, combustíveis e todos os setores"], ["moeda", "No valor do real", moedaResumo, "Ver a moeda e o poder de compra"], ["brics", "No BRICS", bricsResumo, "Ver o Brasil no BRICS"], ["turismo", "No turismo", turismoResumo, "Ver o turismo"], ["seguranca", "Na segurança", segurancaResumo, "Ver crimes e investimento em segurança"], ["social", "Nos programas sociais", socialResumo, "Ver programas sociais"], ["commodities", "Nas commodities", commoditiesResumo, "Ver commodities e recursos naturais"]]) {
+  for (const [k, nome, fn, ver] of [["setores", "Na energia e nos combustíveis", energiaResumo, "Ver energia, combustíveis e todos os setores"], ["moeda", "No valor do real", moedaResumo, "Ver a moeda e o poder de compra"], ["brics", "No BRICS", bricsResumo, "Ver o Brasil no BRICS"], ["mercosul", "No Mercosul", mercosulResumo, "Ver os negócios com o Mercosul"], ["turismo", "No turismo", turismoResumo, "Ver o turismo"], ["seguranca", "Na segurança", segurancaResumo, "Ver crimes e investimento em segurança"], ["social", "Nos programas sociais", socialResumo, "Ver programas sociais"], ["commodities", "Nas commodities", commoditiesResumo, "Ver commodities e recursos naturais"]]) {
     const frase = fn();
     if (frase) out.push(h("h2", {}, nome), h("p", {}, frase, " ", h("a", { href: "#" + k }, ver)));
   }
@@ -744,7 +744,7 @@ function fontes() {
     f.length ? tabela(["Fonte", "Situação", "Detalhe"], [...ruins, ...f.filter(x => x.ok)].map(x => [x.fonte, h("span", { class: "sinal " + (x.ok ? "melhor" : "pior") }, x.ok ? "✓ certa" : "✕ falhou"), x.detalhe.length > 70 ? x.detalhe.slice(0, 70) + "…" : x.detalhe])) : null];
 }
 
-const TELAS = { resumo, ano, futuro, estados, municipios, inflacao, emprego, setores, gastos, contas, pobreza, mercado, comercio, brics, moeda, turismo, mundo, indicadores, leis, assembleias, fontes, seguranca, social, commodities, relatorio, bancos, empresas, arrecadacao };
+const TELAS = { resumo, ano, futuro, estados, municipios, inflacao, emprego, setores, gastos, contas, pobreza, mercado, comercio, brics, mercosul, cesta, moeda, turismo, mundo, indicadores, leis, assembleias, fontes, seguranca, social, commodities, relatorio, bancos, empresas, arrecadacao };
 function desenhar(topo = true) {
   const id = TELAS[location.hash.slice(1)] ? location.hash.slice(1) : "resumo", main = document.getElementById("conteudo"), y = scrollY;
   dica.some();
@@ -758,7 +758,7 @@ function desenhar(topo = true) {
 }
 addEventListener("hashchange", () => desenhar());
 (async () => {
-  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "inflacao", "caged", "setores", "gastos", "contas", "pobreza", "mercado", "assembleias", "brics", "moeda", "turismo", "ramos", "seguranca", "prefeituras", "social", "bancos", "empresas", "genero", "arrecadacao", "orcamento", "poderes", "ciencia", "vida", "idh", "noticias", "projecoes", "programas", "commodities", "mapa", "atividades68"].map(async n => {
+  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "inflacao", "caged", "setores", "gastos", "contas", "pobreza", "mercado", "assembleias", "brics", "mercosul", "dieta", "moeda", "turismo", "ramos", "seguranca", "prefeituras", "social", "bancos", "empresas", "genero", "arrecadacao", "orcamento", "poderes", "ciencia", "vida", "idh", "noticias", "projecoes", "programas", "commodities", "mapa", "atividades68"].map(async n => {
     try { const r = await fetch(`${["mapa", "atividades68"].includes(n) ? "assets" : "data"}/${n}.json`, { cache: "no-cache" }); if (r.ok) D[n] = await r.json(); } catch { /* a tela avisa que falta o dado */ }
   }));
   for (const k in D.programas) if (!Object.keys(D.programas[k]).length) delete D.programas[k]; /* base vazia vale como ausente */

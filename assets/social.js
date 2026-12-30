@@ -14,7 +14,7 @@ const PROGRAMAS = {
 };
 /* Lista de países de cada grupo; no G20 a União Europeia entra como bloco quando a fonte só traz o bloco */
 const grupoPaises = g => g === "g20" ? D.mundo.g20 : Object.entries(D.brics?.paises || {}).filter(([, p]) => p.grupo === "membro").map(([k]) => k);
-const nomePais = k => k === "EUU" ? "União Europeia" : D.mundo.nomes[k] || D.brics?.paises[k]?.nome || k;
+const nomePais = k => k === "EUU" ? "União Europeia" : D.mundo.nomes[k] || D.brics?.paises[k]?.nome || D.mercosul?.paises[k]?.nome || k;
 const GRUPOS = [["g20", "G20"], ["brics", "BRICS"]];
 function socDados() {
   const Z = D.social; if (Z.pronto) return Z;
