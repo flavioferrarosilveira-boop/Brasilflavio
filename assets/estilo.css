@@ -195,6 +195,9 @@ ul.noticias li{display:block}
 ul.noticias li a{display:block;font-weight:600;line-height:1.4;text-decoration:none}
 ul.noticias li a:hover{text-decoration:underline}
 ul.noticias li>:last-child{display:block;text-align:left;margin-top:3px}
+.escolha{border-style:dashed;color:var(--tinta2);margin-top:16px}
+.grade>.escolha{margin-top:0}
+.termo-barra .alto{background:#7bbf5a;color:#0b0b0b}
 .termo-topo{display:flex;flex-wrap:wrap;gap:8px 32px;justify-content:space-between;align-items:flex-end}
 .termo-grande{font-size:clamp(1.6rem,5vw,2.2rem);font-weight:700;line-height:1.15}
 .termo{position:relative;margin:34px 0 18px}

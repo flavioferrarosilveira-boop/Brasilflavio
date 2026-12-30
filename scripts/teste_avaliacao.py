@@ -551,5 +551,24 @@ class Vida(unittest.TestCase):
         self.assertEqual(vida.esperanca(l, 2025), {"SP": {"2025": 77.22}})
 
 
+class Idh(unittest.TestCase):
+    def test_arquivo_mais_novo(self):
+        import idh
+        u = "https://hdr.undp.org/sites/default/files/20{0}_HDR/HDR{0}_Composite_indices_complete_time_series.csv"
+        self.assertEqual(idh.arquivo(f'<a href="{u.format(25)}"><a href="{u.format(26)}">'), u.format(26))
+        with self.assertRaises(RuntimeError):
+            idh.arquivo("<a>nada</a>")
+
+    def test_posicao_e_ano(self):
+        import idh
+        cab = "iso3,country,hdi_2024,hdi_2025,hdi_rank_2025,le_2025,eys_2025,mys_2025,gnipc_2025,ihdi_2025\n"
+        t = cab + "BRA,Brazil,0.79,0.8,2,76.2,16,8.7,19226.03,\n" + "ZZK.WORLD,World,0.7,0.76,,73,13,9,21000,0.6\n"
+        t += "".join(f"X{i:03d},P,0.5,{0.9 if i == 0 else 0.8 if i == 1 else 0.5},,,,,,\n" for i in range(180))
+        r = idh.ler_csv(t, ["BRA"])
+        self.assertEqual((r["ano"], r["total"], r["paises"]["BRA"]["pos"], r["paises"]["BRA"]["desigual"]), (2025, 181, 2, None))
+        with self.assertRaises(RuntimeError):
+            idh.ler_csv(t, ["BRA", "CHN"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -37,7 +37,7 @@ function genero() {
 }
 
 /* ---------- Empresas ---------- */
-let empresaUF = "SP";
+let empresaUF = "";
 const PORTE_G = { MEI: ["Microempreendedor individual (MEI)", "Quem trabalha por conta própria, com imposto simplificado"], Micro: ["Microempresa", "Menor faixa de faturamento, fora o MEI"], Pequena: ["Empresa de pequeno porte", "Faixa seguinte de faturamento"], Demais: ["Média, grande e outras", "O governo junta médias, grandes e tipos sem porte, como cooperativas"] };
 const PORTE_I = { Micro: "até 9 pessoas", Pequena: "10 a 49 pessoas", "Média": "50 a 249 pessoas", Grande: "250 pessoas ou mais" };
 const mapaSoma = (f = m => m.br) => { const M = D.empresas.mapa.meses; return [0, 1].map(i => Object.values(M).reduce((s, m) => s + f(m)[i], 0)); };
@@ -81,8 +81,8 @@ function empresas() {
   if (M) {
     const nome = k => D.estados?.ufs[k]?.nome || k, pop = k => D.estados?.ufs[k]?.m.populacao?.[0], us = Object.keys(M.ufs), l = us.map(k => { const [a, f] = mapaSoma(m => m.ufs[k]); return [k, a, f, f / a * 100, pop(k) ? M.ufs[k][2] / pop(k) * 1000 : null]; }), x = l.find(q => q[0] === empresaUF), u = M.ufs[empresaUF], ord = [...l].sort((a, b) => a[3] - b[3]), n = Object.keys(M.meses).length;
     out.push(h("h2", { id: "em-uf" }, "Por estado"), h("p", {}, `Nos últimos ${n} meses, ${nome(ord[0][0])} teve a melhor conta: ${nf(ord[0][3], 0)} fechadas para cada 100 abertas. A pior foi a de ${nome(ord.at(-1)[0])}: ${nf(ord.at(-1)[3], 0)}.`), h("div", { class: "filtros" }, seletor("Estado", us.map(k => [k, nome(k)]).sort((a, b) => a[1].localeCompare(b[1])), empresaUF, v => { empresaUF = v; desenhar(false); })),
-      h("div", { class: "grade kpi" }, cartaz(`Abertas em ${n} meses`, mil(x[1]), nome(empresaUF)), cartaz(`Fechadas em ${n} meses`, mil(x[2]), `${nf(x[3], 0)} para cada 100 abertas`), cartaz("Empresas ativas", mil(u[2]), x[4] ? `${nf(x[4], 0)} por mil habitantes` : ""), u[3] ? cartaz("Tempo para abrir", `${nf(u[3], 0)} horas`, `média de ${perIbge(M.mes, "M")}`) : null),
-      h("section", { class: "cartao", style: "margin-top:16px" }, h("h3", {}, "Fechadas para cada 100 abertas"), h("p", { class: "fraco peq" }, "Quanto menor, melhor. Acima de 100, mais empresas fecham do que abrem."), barras({ titulo: "Fechadas para cada 100 abertas", linha: 24, fmt: v => nf(v, 0), itens: ord.map(q => ({ nome: nome(q[0]), valor: q[3], destaque: q[0] === empresaUF })) })),
+      so(x, "Escolha um estado para ver os números dele.", () => h("div", { class: "grade kpi" }, cartaz(`Abertas em ${n} meses`, mil(x[1]), nome(empresaUF)), cartaz(`Fechadas em ${n} meses`, mil(x[2]), `${nf(x[3], 0)} para cada 100 abertas`), cartaz("Empresas ativas", mil(u[2]), x[4] ? `${nf(x[4], 0)} por mil habitantes` : ""), u[3] ? cartaz("Tempo para abrir", `${nf(u[3], 0)} horas`, `média de ${perIbge(M.mes, "M")}`) : null)),
+      h("section", { class: "cartao", style: "margin-top:16px" }, h("h3", {}, "Fechadas para cada 100 abertas"), h("p", { class: "fraco peq" }, "Quanto menor, melhor. Acima de 100, mais empresas fecham do que abrem."), barras({ titulo: "Fechadas para cada 100 abertas", linha: 24, corResto: semDestaque(empresaUF), fmt: v => nf(v, 0), itens: ord.map(q => ({ nome: nome(q[0]), valor: q[3], destaque: q[0] === empresaUF })) })),
       h("h2", { id: "em-cid" }, "Cidades com mais empresas"), tabela(["Cidade", "Empresas ativas", "Abertas no mês", "Fechadas no mês"], Object.entries(M.cidades).map(([k, v]) => [k, nf(v[2], 0), nf(v[0], 0), nf(v[1], 0)])));
   }
   if (P) {

@@ -1,6 +1,6 @@
 "use strict";
 /* Aba Programas sociais: gasto, quem recebe, estados e comparação com G20 e BRICS */
-let socProg = "bolsa", socMet = "pessoas", socUf = "SP", socCmp = "pobreza", socGrupo = "g20";
+let socProg = "", socMet = "pessoas", socUf = "", socCmp = "pobreza", socGrupo = "g20";
 const PROGRAMAS = {
   bolsa: ["Bolsa Família", "Dinheiro todo mês para famílias de baixa renda. Pede vacina em dia e crianças na escola."],
   bpc: ["BPC", "Um salário mínimo por mês para idosos a partir de 65 anos e pessoas com deficiência, de baixa renda."],
@@ -43,7 +43,7 @@ function socialResumo() {
 /* Comparação entre países de um grupo, usada nas duas abas novas */
 const barrasPaises = (tit, dados, fmt, nota) => { const it = dados.filter(i => i.valor != null).sort((a, b) => b.valor - a.valor); return barras({ titulo: tit, linha: 25, fmt, itens: it.map(i => ({ nome: nomePais(i.k), valor: i.valor, extra: i.extra, destaque: i.k === "BRA" })) }); };
 /* Estudo, gás, remédios e moradia: quem recebe e como cada estado está */
-let socOutro = "pe_de_meia";
+let socOutro = "";
 function socOutros(Z) {
   const G = D.programas, pop = D.seguranca?.populacao || {}, us = Object.keys(D.estados.ufs), nomes = u => D.estados.ufs[u].nome, mi = (v, c = 1) => nf(v / 1e6, c) + " mi", bi = v => valor(v, "R$ mi"), som = (o, i) => Object.values(o).reduce((s, v) => s + v[i], 0);
   const pm = Object.keys(G.pe_de_meia), up = pm.at(-1), alunos = m => som(G.pe_de_meia[m], 0), F = G.farmacia, H = G.casas, gm = Object.keys(G.gas_uf || {}), out = [];
@@ -63,11 +63,11 @@ function socOutros(Z) {
     moradia: H ? { t: "Minha Casa, Minha Vida", kp: () => [cartaz(`Casas contratadas em ${hy}`, nf(casa(hy), 0), parcial(hy) ? `até ${mesAno(H.ate.slice(0, 7))}` : "ano fechado"), cartaz(`Financiado em ${hy}`, bi(H.fgts[hy][1]), "empréstimos com dinheiro do FGTS"), cartaz(`Desconto dado em ${hy}`, bi(H.fgts[hy][2]), "parte que a família não paga de volta"), cartaz("Dinheiro do orçamento em 12 meses", bi(Z.T.moradia[0]), `até ${mesAno(Z.ateDe("moradia"))}`)],
       g: () => ["Casas contratadas por ano", `Financiadas são compradas com empréstimo barato do FGTS. Subsidiadas são pagas quase todas pelo governo. ${hy} vai até ${mesAno(H.ate.slice(0, 7))}.`, linhas({ titulo: "Casas contratadas", rotulos: ha, zero: true, altura: 240, fmt: v => nf(v / 1e3, 0) + " mil", series: [{ nome: "Financiadas", cor: "var(--s1)", valores: ha.map(a => H.fgts[a][0]) }, { nome: "Subsidiadas", cor: "var(--s2)", valores: ha.map(a => H.ogu[a]?.[0] || 0) }] })],
       cab: ["Estado", `Financiadas em ${hy}`, `Subsidiadas em ${hy}`, "Por mil habitantes"], l: u => { const c = H.ufs[u]?.[hy] || [0, 0]; return [c[0], c[1], (c[0] + c[1]) / pop[u] * 1e3]; }, f: [v => nf(v, 0), v => nf(v, 0), v => nf(v, 1)] } : null };
-  if (!O[socOutro]) socOutro = "pe_de_meia";
-  const o = O[socOutro], [gt, gs, g] = o.g();
-  out.push(h("h2", { id: "soc-outros" }, "Estudo, gás, remédios e moradia"), h("div", { class: "filtros" }, seletor("Programa", Object.entries(O).filter(([, x]) => x).map(([k, x]) => [k, x.t]), socOutro, v => { socOutro = v; desenhar(false); }, false)), h("p", {}, PROGRAMAS[socOutro][1]),
+  if (!O[socOutro]) socOutro = "";
+  const o = O[socOutro], [gt, gs, g] = o ? o.g() : [];
+  out.push(h("h2", { id: "soc-outros" }, "Estudo, gás, remédios e moradia"), h("div", { class: "filtros" }, seletor("Programa", Object.entries(O).filter(([, x]) => x).map(([k, x]) => [k, x.t]), socOutro, v => { socOutro = v; desenhar(false); }, false)), so(o, "Escolha um programa para ver quem recebe e quanto custa.", () => [h("p", {}, PROGRAMAS[socOutro][1]),
     h("div", { class: "grade kpi" }, o.kp()), h("div", { class: "grade dois", style: "margin-top:16px" }, bloco(gt, gs, g), Object.keys(pop).length === 27 ? bloco("Estado por estado", `Os dez primeiros pela última coluna, que leva em conta o tamanho do estado.${socOutro === "pe_de_meia" ? " A segunda coluna traz os estudantes pagos no mês." : socOutro === "gas" ? ` Soma de ${mesAno(gm[0])} a ${mesAno(gm.at(-1))}.${falta.length ? ` O portal não publicou ${falta.map(mesAno).join(", ")}.` : ""}` : ""}`, tabela(o.cab, us.map(u => [u, o.l(u)]).sort((a, b) => b[1][2] - a[1][2]).slice(0, 10).map(([u, v]) => [nomes(u), ...v.map((x, i) => o.f[i](x))]), "estreita"),
-      h("details", {}, h("summary", {}, "Ver os 27 estados"), tabela(o.cab, us.map(u => [u, o.l(u)]).sort((a, b) => b[1][2] - a[1][2]).map(([u, v]) => [nomes(u), ...v.map((x, i) => o.f[i](x))]), "estreita"))) : null));
+      h("details", {}, h("summary", {}, "Ver os 27 estados"), tabela(o.cab, us.map(u => [u, o.l(u)]).sort((a, b) => b[1][2] - a[1][2]).map(([u, v]) => [nomes(u), ...v.map((x, i) => o.f[i](x))]), "estreita"))) : null)]));
   return out;
 }
 function social() {
@@ -81,12 +81,12 @@ function social() {
       cartaz("Bolsa Família em 12 meses", bi(T.bolsa[0]), ...seta(muda(T.bolsa[1], T.bolsa[2]), 0)), cartaz("BPC em 12 meses", bi(T.bpc[0]), ...seta(muda(T.bpc[1], T.bpc[2]), 0)), kp("Famílias no Cadastro Único", Q.cadastro, mc), Z.pibRS ? cartaz("Peso no PIB", nf(Z.soma(0) / Z.pibRS * 100, 2) + "%", `os ${Z.prog.length} programas somados`) : null),
     h("p", { class: "fraco peq" }, `As setas mostram a mudança em um ano. Nos gastos, já sem a inflação, até ${mesAno(ate)}.`)];
   /* gasto */
-  if (!Z.prog.includes(socProg)) socProg = "bolsa";
+  if (!Z.prog.includes(socProg)) socProg = "";
   const P = PROGRAMAS[socProg], doProg = Z.prog.map(k => [k, PROGRAMAS[k]]), tot = T.total[0], inss = T.inss_urbano[0] + T.inss_rural[0];
   out.push(h("h2", { id: "soc-gasto" }, "Quanto se gasta"), h("p", {}, `De cada R$ 100 que o governo federal gastou em 12 meses, sem contar a dívida, ${nf(Z.soma(0, "pe_de_meia") / tot * 100, 0)} foram para estes programas e ${nf(inss / tot * 100, 0)} para aposentadorias e pensões do INSS.${T.pe_de_meia ? " O Pé-de-Meia fica fora desta conta porque é pago por um fundo." : ""}`),
     h("div", { class: "grade dois" }, bloco("Gasto por programa", `12 meses até ${mesAno(ate)}. O INSS é previdência, não programa social: aparece para comparar.${T.pe_de_meia && Z.ateDe("pe_de_meia") !== ate ? ` Pé-de-Meia até ${mesAno(Z.ateDe("pe_de_meia"))}, último mês publicado.` : ""}`, barras({ titulo: "Gasto por programa", corResto: "var(--s1)", fmt: bi, itens: [...doProg.map(([k, p]) => ({ nome: p[0], valor: T[k][0], extra: `${pctS(muda(T[k][1], T[k][2]))} em um ano, sem a inflação${Z.ateDe(k) === ate ? "" : "; até " + mesAno(Z.ateDe(k))}` })), { nome: "INSS rural", valor: T.inss_rural[0], extra: "aposentadorias e pensões do campo" }, { nome: "INSS urbano", valor: T.inss_urbano[0], extra: "aposentadorias e pensões da cidade" }].sort((a, b) => b.valor - a.valor) })),
-      h("section", { class: "cartao" }, h("h3", {}, "Ano a ano"), h("div", { class: "filtros" }, seletor("Programa", doProg.map(([k, p]) => [k, p[0]]), socProg, v => { socProg = v; desenhar(false); })), h("p", { class: "fraco peq" }, P[1] + ` Em reais de ${mesAno(ate)}, já sem a inflação.` + (socProg === "bolsa" ? " Em 2020 e 2021, o Auxílio Emergencial entrou no lugar para muitas famílias e não está nesta linha. Inclui o Auxílio Brasil." : "")),
-        linhas({ titulo: P[0], rotulos: Z.anos(socProg), zero: true, altura: 230, fmt: bi, series: [{ nome: P[0], cor: "var(--s1)", valores: Z.anos(socProg).map(a => Z.real(socProg, a)) }] }))),
+      h("section", { class: "cartao" }, h("h3", {}, "Ano a ano"), h("div", { class: "filtros" }, seletor("Programa", doProg.map(([k, p]) => [k, p[0]]), socProg, v => { socProg = v; desenhar(false); })), !P ? h("p", { class: "fraco" }, "Escolha um programa para ver o gasto de cada ano.") : [h("p", { class: "fraco peq" }, P[1] + ` Em reais de ${mesAno(ate)}, já sem a inflação.` + (socProg === "bolsa" ? " Em 2020 e 2021, o Auxílio Emergencial entrou no lugar para muitas famílias e não está nesta linha. Inclui o Auxílio Brasil." : "")),
+        linhas({ titulo: P[0], rotulos: Z.anos(socProg), zero: true, altura: 230, fmt: bi, series: [{ nome: P[0], cor: "var(--s1)", valores: Z.anos(socProg).map(a => Z.real(socProg, a)) }] })])),
     h("p", { class: "fraco peq" }, T.pe_de_meia ? "Pé-de-Meia, gás, remédios e moradia vêm do Portal da Transparência; os outros, do Tesouro." : "Pé-de-Meia, gás, remédios e moradia não aparecem agora porque a fonte não respondeu."));
   /* Bolsa Família */
   const curto = m => mesAno(m).replace("/20", "/"), desde = "2015-01", ms = Object.keys(Q.familias).filter(m => m >= desde), todos = []; for (let m = desde; m <= mf; m = mesesAntes(m, -1)) todos.push(m);
@@ -108,8 +108,8 @@ function social() {
     const as = D.contas?.estados?.[socUf]?.areas.find(a => a[0] === "Assistência social"), pc = D.contas?.estados?.[socUf]?.periodo;
     out.push(h("h2", { id: "soc-uf" }, "Estado por estado"), h("div", { class: "filtros" }, seletor("Mostrar", Object.entries(M).map(([k, m]) => [k, m[0]]), socMet, v => { socMet = v; desenhar(false); }), seletor("Estado", [...us].sort((a, b) => nomes(a).localeCompare(nomes(b))).map(u => [u, nomes(u)]), socUf, v => { socUf = v; desenhar(false); })),
       D.mapa ? h("section", { class: "cartao" }, h("h3", {}, `Mapa: ${nm}`), h("p", { class: "fraco peq" }, `${ex} ${mesAno(mes)}. Toque em um estado para ver a ficha.`), mapaBrasil("t", socUf, u => { socUf = u; desenhar(false); document.getElementById("soc-ficha")?.scrollIntoView({ behavior: "smooth" }); }, E)) : null,
-      h("h3", { id: "soc-ficha", style: "margin-top:24px" }, nomes(socUf)),
-      h("div", { class: "grade kpi" }, cartaz("Famílias no Bolsa Família", nf(U("familias", socUf), 0), ...seta(muda(U("familias", socUf), U("familias", socUf, 1)), 0)), cartaz("Pago no mês", valor(U("valor", socUf) / 1e6, "R$ mi"), `${valor(M.medio[1](socUf), "R$", 0)} por família`), cartaz("População no programa", nf(M.pessoas[1](socUf), 1) + "%", `${ord(M.pessoas[1], socUf)}º lugar entre os 27`), cartaz("Recebem o BPC", nf(U("bpc", socUf), 0), ...seta(muda(U("bpc", socUf), U("bpc", socUf, 1)), 0)), cartaz("BPC pago no mês", valor(U("bpc_valor", socUf) / 1e6, "R$ mi"), mesAno(mb)), cartaz("Famílias no Cadastro Único", nf(U("cadastro", socUf), 0), ...seta(muda(U("cadastro", socUf), U("cadastro", socUf, 1)), 0)), as ? cartaz("Gasto do próprio estado com assistência", bi(as[1]), `jan–${MES[pc[1] - 1]} de ${pc[0]}`) : null),
+      so(socUf, "Escolha um estado para ver os números dele.", () => [h("h3", { id: "soc-ficha", style: "margin-top:24px" }, nomes(socUf)),
+      h("div", { class: "grade kpi" }, cartaz("Famílias no Bolsa Família", nf(U("familias", socUf), 0), ...seta(muda(U("familias", socUf), U("familias", socUf, 1)), 0)), cartaz("Pago no mês", valor(U("valor", socUf) / 1e6, "R$ mi"), `${valor(M.medio[1](socUf), "R$", 0)} por família`), cartaz("População no programa", nf(M.pessoas[1](socUf), 1) + "%", `${ord(M.pessoas[1], socUf)}º lugar entre os 27`), cartaz("Recebem o BPC", nf(U("bpc", socUf), 0), ...seta(muda(U("bpc", socUf), U("bpc", socUf, 1)), 0)), cartaz("BPC pago no mês", valor(U("bpc_valor", socUf) / 1e6, "R$ mi"), mesAno(mb)), cartaz("Famílias no Cadastro Único", nf(U("cadastro", socUf), 0), ...seta(muda(U("cadastro", socUf), U("cadastro", socUf, 1)), 0)), as ? cartaz("Gasto do próprio estado com assistência", bi(as[1]), `jan–${MES[pc[1] - 1]} de ${pc[0]}`) : null)]),
       h("h3", { style: "margin-top:24px" }, "Todos os estados"), tabela(["Estado", "Famílias no Bolsa Família", "Em um ano", "População no programa", "Valor médio", "População com BPC", "População no Cadastro Único"], [...us].sort((a, b) => fn(b) - fn(a)).map(u => [nomes(u), nf(U("familias", u), 0), pctZ(muda(U("familias", u), U("familias", u, 1))), nf(M.pessoas[1](u), 1) + "%", valor(M.medio[1](u), "R$", 0), nf(M.bpc[1](u), 1) + "%", nf(M.cadastro[1](u), 1) + "%"])),
       h("p", { class: "fraco peq" }, `Bolsa Família e Cadastro Único de ${mesAno(mf)}; BPC de ${mesAno(mb)}. Ordem pelo que está escolhido em “Mostrar”.`));
   }

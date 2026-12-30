@@ -1,6 +1,6 @@
 "use strict";
 /* Aba Gasto do governo: Congresso, Justiça, Ministério Público e Defensoria, órgão a órgão. Valores em R$ milhões. */
-let podOrg = { con: "20201", jus: "30301" };
+let podOrg = { con: "", jus: "" };
 const PARLAMENTARES = { camara: 513, senado: 81 };
 /* a parte dos outros Poderes entra logo depois da Presidência */
 function gastosTudo() {
@@ -10,11 +10,10 @@ function gastosTudo() {
   return d;
 }
 function podOrgao(X, l, chave) {
-  if (!l.some(o => o.cod === podOrg[chave])) podOrg[chave] = l[0].cod;
   const o = l.find(x => x.cod === podOrg[chave]);
-  return [h("div", { class: "filtros" }, seletor("Escolha o órgão", l.map(x => [x.cod, x.nome]), o.cod, v => { podOrg[chave] = v; desenhar(false); }, false)),
-    h("h3", { style: "margin-top:14px" }, o.nome), h("p", { class: "fraco peq" }, `${orcV(o.valor[0])} ${orcQuando(X)}, ${orcTx(o.valor, X)} sem a inflação.`),
-    orcLista("Em que gasta", Object.entries(o.tipos).filter(([, v]) => v[0] >= .05).map(([n, v]) => [n, ...v]), X)];
+  return [h("div", { class: "filtros" }, seletor("Escolha o órgão", l.map(x => [x.cod, x.nome]), podOrg[chave], v => { podOrg[chave] = v; desenhar(false); }, false)),
+    so(o, "Escolha um órgão para ver no que ele gasta.", () => [h("h3", { style: "margin-top:14px" }, o.nome), h("p", { class: "fraco peq" }, `${orcV(o.valor[0])} ${orcQuando(X)}, ${orcTx(o.valor, X)} sem a inflação.`),
+    orcLista("Em que gasta", Object.entries(o.tipos).filter(([, v]) => v[0] >= .05).map(([n, v]) => [n, ...v]), X)])];
 }
 function podCota(casa, titulo) {
   const C = D.poderes.cota?.[casa]; if (!C) return null;
