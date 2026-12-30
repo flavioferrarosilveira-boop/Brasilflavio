@@ -6,6 +6,7 @@ const PARLAMENTARES = { camara: 513, senado: 81 };
 function gastosTudo() {
   const d = gastosDetalhe(), i = d.findIndex(e => e?.id === "orc-min");
   d.splice(i < 0 ? d.length : i, 0, ...poderesDetalhe());
+  const v = d.findIndex(e => e?.id === "orc-via"); d.splice(v < 0 ? d.length : v, 0, ...cienciaDetalhe());
   return d;
 }
 function podOrgao(X, l, chave) {

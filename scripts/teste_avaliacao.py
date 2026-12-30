@@ -505,5 +505,27 @@ class Novas(unittest.TestCase):
         self.assertEqual([n.tema(t) for t in ("Copom mantém juros básicos", "Desemprego cai para 5%", "Dólar cai", "Caixa paga Bolsa Família", "Mapa das calçadas")], ["Juros, bancos e Pix", "Emprego e renda", "Bolsa e dólar", "Emprego e renda", None])
 
 
+class Ciencia(unittest.TestCase):
+    def linha(self, **k):
+        return {"Código Ação": "2000", "Nome Ação": "ADMINISTRACAO DA UNIDADE", "Nome Unidade Gestora": "X", "Código Órgão Subordinado": "24000", "Nome Órgão Subordinado": "MCTI", "Ano e mês do lançamento": "2026/03", "Código Função": "19",
+                "Código Grupo de Despesa": "3", "Código Elemento de Despesa": "39", "Código Modalidade da Despesa": "90", "Valor Pago (R$)": "1.000,00", "Valor Restos a Pagar Pagos (R$)": "500,00"} | {k_.replace("_", " "): v for k_, v in k.items()}
+
+    def test_espacial(self):
+        import ciencia
+        e = lambda **k: ciencia.espacial(self.linha(**k))
+        inpe = {"Nome_Unidade_Gestora": "INSTITUTO NACIONAL DE PESQ. ESPACIAIS-INPE"}
+        self.assertIsNone(e())
+        self.assertEqual(e(**inpe, Código_Ação="20I4"), ("Inpe", "Lançamento do satélite Amazônia-1B"))
+        self.assertNotIn("Amazônia", e(**inpe, Código_Ação="20I4", **{"Ano e mês do lançamento": "2024/03"})[1])
+        self.assertIsNone(e(Código_Ação="2913", Nome_Ação="INVESTIGACAO DE ACIDENTES AERONAUTICOS E ESPACIAIS"))
+        self.assertIsNone(e(Código_Ação="00P8", Nome_Ação="PARTICIPACAO NO CAPITAL"))
+        self.assertEqual(e(Código_Órgão_Subordinado="20402")[1], "Salários, aposentadorias e funcionamento")
+
+    def test_emprestimo_e_repasse_interno_fora_do_gasto(self):
+        import ciencia
+        s = ciencia.somar([self.linha(), self.linha(Código_Grupo_de_Despesa="5", Código_Elemento_de_Despesa="66"), self.linha(Código_Modalidade_da_Despesa="91"), self.linha(Código_Função="12")])
+        self.assertEqual((sum(s["orgao"].values()), sum(s["emprestimo"].values())), (1500, 1500))
+
+
 if __name__ == "__main__":
     unittest.main()
