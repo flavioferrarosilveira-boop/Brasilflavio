@@ -2,6 +2,7 @@
 import re
 import time
 import unicodedata
+import urllib.error
 import urllib.request
 from collections import Counter, defaultdict
 from io import BytesIO
@@ -24,9 +25,15 @@ CAPITAIS = dict(x.split(" ", 1) for x in ("2800308 Aracaju,1501402 Belém,310620
                                            "2211001 Teresina,3205309 Vitória").split(","))
 
 
-def bytes_de(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=90) as r:
-        return r.read()
+def bytes_de(url, tentativas=3):
+    for i in range(tentativas):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=90) as r:
+                return r.read()
+        except OSError as e:
+            if getattr(e, "code", 0) in (403, 404) or i == tentativas - 1:
+                raise
+            time.sleep(3 * (i + 1))
 
 
 def plano(t):
@@ -147,10 +154,14 @@ def uniao(r, ipca):
     try:
         ano = hoje
         n = meses_completos(do_ano(hoje)[2], hoje)
-    except Exception:  # noqa: BLE001 - em janeiro o arquivo do ano novo pode ainda não existir
+    except urllib.error.HTTPError as e:  # em janeiro o arquivo do ano novo ainda não existe; qualquer outra falha mantém os dados guardados
+        if e.code not in (403, 404) or agora().month > 2:
+            raise
         n = 0
+    com_ipca = lambda a: max((int(d[5:7]) for d, _ in ipca if d[:4] == str(a)), default=0)
+    n = min(n, com_ipca(ano))  # a inflação do último mês sai uns dez dias depois
     if n < 1:
-        ano, n = hoje - 1, 12
+        ano, n = hoje - 1, com_ipca(hoje - 1)
     mi = lambda v: round(v / 1e6, 1)
     a, b = ate(do_ano(ano)[0], n), ate(do_ano(ano - 1)[0], n)
     if sum(v for (g, _), v in a.items() if g == "tributos") < 5e10 * n:
@@ -294,6 +305,7 @@ def estados(r, ufs):
             if not v:
                 raise RuntimeError("relatório não fecha")
             e[u] = {"periodo": p, "v": v}
+            gravar("arrecadacao.json", r)
         except Exception as x:  # noqa: BLE001 - fica o último dado do estado
             falhas.append(f"{u}: {x}")
         time.sleep(1)
@@ -321,22 +333,25 @@ def ler_capital(itens):
 
 def capitais(r):
     c, ano = r.setdefault("capitais", {}), agora().year - 1
+    falhas = []
     for i, nome in CAPITAIS.items():
         if c.get(i, {}).get("ano") == ano:
             continue
         for a in (ano, ano - 1):
             try:
                 v = ler_capital(baixar_json(DCA.format(a, i), tentativas=2, espera=30)["items"])
-            except Exception:  # noqa: BLE001
+            except Exception as e:  # noqa: BLE001
                 v = None
+                falhas.append(f"{nome}: {e}")
             time.sleep(1)
             if v:
                 c[i] = {"nome": nome, "ano": a, "v": v}
+                gravar("arrecadacao.json", r)
             if v or i in c:
                 break
-    if len(c) < 20:
-        raise RuntimeError(f"só {len(c)} capitais")
-    return f"{len(c)} capitais"
+    if len(c) < 20 or len(falhas) > 5:
+        raise RuntimeError(f"{len(c)} capitais guardadas; {len(falhas)} falhas: " + "; ".join(falhas)[:200])
+    return f"{len(c)} capitais, a mais nova de {max(x['ano'] for x in c.values())}" + (f"; {len(falhas)} falhas" if falhas else "")
 
 
 def coletar(ufs, ipca, status):
@@ -348,5 +363,5 @@ def coletar(ufs, ipca, status):
             status(nome, True, fn())
         except Exception as e:  # noqa: BLE001 - ficam os dados anteriores
             status(nome, False, str(e) or repr(e))
-    r["gerado_em"] = agora().isoformat(timespec="minutes")
-    gravar("arrecadacao.json", r)
+        r["gerado_em"] = agora().isoformat(timespec="minutes")
+        gravar("arrecadacao.json", r)  # a cada fonte: se o prazo da coleta acabar, o que já veio fica

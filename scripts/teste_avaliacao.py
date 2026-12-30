@@ -1,5 +1,6 @@
 import time
 import unittest
+from datetime import datetime
 import assembleias
 import caged
 import comum
@@ -425,6 +426,52 @@ class Novas(unittest.TestCase):
         r = a.ler_estado(itens)
         self.assertEqual((r["ICMS"], r["Repasses"], r["FPE"]), (60, 40, 30))
         self.assertIsNone(a.ler_estado(itens[:2]))
+
+    def test_arrecadacao_sem_ipca_do_mes_usa_o_ultimo_mes_com_ipca(self):
+        import io, urllib.error
+        import arrecadacao as a
+        from unittest import mock
+        ipca = [[f"{y}-{m:02d}-01", .4] for y in (2025, 2026) for m in range(1, 13) if (y, m) < (2026, 12)]
+        linha = lambda y: {"DATA LANÇAMENTO": f"15/01/{y}", "CATEGORIA ECONÔMICA": "Receitas Correntes", "ORIGEM RECEITA": "Impostos, Taxas e Contribuições de Melhoria", "ESPÉCIE RECEITA": "Impostos", "DETALHAMENTO": "IRPJ",
+                           "VALOR REALIZADO": "900.000.000.000,00", "NOME ÓRGÃO": "Receita Federal do Brasil"}
+
+        def baixa(url, codigo=404):
+            if "2027" in url:
+                raise urllib.error.HTTPError(url, codigo, "x", {}, None)
+            return url.encode()
+        with mock.patch.object(a, "agora", lambda: datetime(2027, 1, 4)), mock.patch.object(a, "linhas_zip", lambda f: [linha(f.read().decode()[-17:-13])]):
+            with mock.patch.object(a, "bytes_de", baixa):
+                r = {}
+                a.uniao(r, ipca)
+                self.assertEqual((r["uniao"]["ano"], r["uniao"]["meses"]), (2026, 11))
+            with mock.patch.object(a, "bytes_de", lambda u: baixa(u, 500)):
+                r = {"uniao": "guardado"}
+                self.assertRaises(urllib.error.HTTPError, a.uniao, r, ipca)
+                self.assertEqual(r["uniao"], "guardado")
+
+    def test_orcamento_separa_presidencia_divida_trocada_e_repasse_interno(self):
+        import orcamento as o
+        l = lambda org, el, v, mod="90", grupo="3", ug="SECRETARIA DE ADMINISTRACAO/PR", emenda="": {"Código Órgão Superior": org, "Nome Órgão Superior": "x", "Código Elemento de Despesa": el, "Código Modalidade da Despesa": mod, "Código Grupo de Despesa": grupo,
+            "Nome Unidade Gestora": ug, "Código Ação": "20TP", "Nome Ação": "ATIVOS CIVIS DA UNIAO", "Código Autor Emenda": emenda, "Valor Pago (R$)": v, "Valor Restos a Pagar Pagos (R$)": "1,00"}
+        s = o.soma_vazia()
+        o.somar_mes([l("20000", "11", "9,00"), l("20000", "66", "99,00", grupo="5"), l("25000", "76", "999,00"), l("36000", "13", "49,00", mod="91"), l("36000", "41", "4,00", emenda="2026")], s)
+        self.assertEqual((s["total"][""], s["refin"][""], s["intra"][""], s["emenda"][""]), (115, 1000, 50, 5))
+        self.assertEqual(sum(s["pres_parte"].values()), 10)
+        self.assertEqual(sum(s["pres_fundo"].values()), 100)
+
+    def test_orcamento_escreve_o_nome_da_acao_com_acento(self):
+        from orcamento import nome_acao as n
+        self.assertEqual(n("x", "SUBVENCAO ECONOMICA A PRODUCAO E A IMPORTACAO DE OLEO DIESEL (LEI N. 1"), "Subvenção econômica à produção e à importação de óleo diesel")
+        self.assertEqual(n("x", "FINANCIAMENTO A PESSOAS FISICAS E JURIDICAS"), "Financiamento a pessoas físicas e jurídicas")
+        self.assertEqual(n("8442", "QUALQUER"), "Bolsa Família")
+
+    def test_cartao_e_viagens_so_guardam_totais(self):
+        import orcamento as o
+        c = o.somar_cartao([{"VALOR TRANSAÇÃO": "1.000,00", "CÓDIGO ÓRGÃO SUPERIOR": "20000", "TRANSAÇÃO": "Informações protegidas por sigilo", "NOME FAVORECIDO": "Sigiloso", "NOME PORTADOR": "Sigiloso"},
+                            {"VALOR TRANSAÇÃO": "500,00", "CÓDIGO ÓRGÃO SUPERIOR": "20000", "TRANSAÇÃO": "COMPRA", "NOME FAVORECIDO": "LOJA", "NOME PORTADOR": "FULANO"}])
+        self.assertEqual(c, {"20000": [1.5, 1.0]})
+        v = lambda mes, s="Realizada": {"Período - Data de início": f"01/{mes}/2026", "Situação": s, "Código do órgão superior": "20000", "Valor diárias": "10,00", "Valor passagens": "5,00", "Valor outros gastos": "1,00", "Valor devolução": "2,00"}
+        self.assertEqual(o.somar_viagens([v("01"), v("12"), v("02", "Não realizada")], 11)["20000"], [1, 10, 4])
 
 
 if __name__ == "__main__":
