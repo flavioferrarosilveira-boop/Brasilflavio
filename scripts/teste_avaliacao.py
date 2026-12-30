@@ -400,6 +400,32 @@ class Novas(unittest.TestCase):
         import brics
         self.assertEqual((len(brics.MEMBROS), len(brics.PARCEIROS), len(brics.TODOS)), (11, 10, 21))
 
+    def test_arrecadacao_separa_tributo_petroleo_estatal_e_emprestimo(self):
+        import arrecadacao as a
+        c, o = "Receitas Correntes", "Impostos, Taxas e Contribuições de Melhoria"
+        self.assertEqual(a.classe(c, o, "Impostos", "IRPJ-LIQUIDA DE INCENTIVOS-PRINC."), ("tributos", "Imposto de renda das empresas"))
+        self.assertEqual(a.classe(c, o, "Taxas", "TAXA DE CONTROLE E FISCALIZACAO AMBIENTAL"), ("tributos", "Taxas"))
+        self.assertEqual(a.classe(c, "Receita Industrial", "Receita da indústria extrativa mineral", "COM.PETRO,GAS NAT.E OUTROS-CONTR.PART.-PRINC.")[0], "natureza")
+        self.assertEqual(a.classe(c, "Receita Industrial", "Receita da indústria extrativa mineral", "RECEITA INDUSTRIAL-PRINCIPAL")[0], "servicos")
+        self.assertEqual(a.classe(c, "Receita Patrimonial", "Valores Mobiliários", "DIVIDENDOS-UNIAO-PRINC.")[0], "estatais")
+        self.assertEqual(a.classe("Receitas de Capital", "Operações de Crédito", "x", "TIT.RESP.TN-REFIN"), ("divida", "Troca de dívida antiga por nova"))
+        self.assertIsNone(a.classe("Receitas Correntes - intra-orçamentárias", "Contribuições", "x", "PATRONAL"))
+
+    def test_arrecadacao_classifica_os_orgaos(self):
+        import arrecadacao as a
+        for nome, tipo in (("Agência Nacional de Mineração", "agencias"), ("Fundo Nacional de Desenvolvimento da Educação", "autarquias"), ("Fundo Aeronáutico", "fundos"), ("Instituto Federal do Acre", "ensino"),
+                           ("Instituto Nacional do Seguro Social", "previdencia"), ("Comissão de Valores Mobiliários", "autarquias"), ("Ministério da Saúde", "ministerios")):
+            self.assertEqual(a.tipo_orgao(nome), tipo, nome)
+        self.assertEqual(a.nome_orgao("AUTORIDADE NACIONAL DE SEGURANCA NUCLEAR"), "Autoridade Nacional de Segurança Nuclear")
+
+    def test_arrecadacao_do_estado_so_vale_se_a_soma_fecha(self):
+        import arrecadacao as a
+        l = lambda conta, v: {"coluna": "TOTAL (ÚLTIMOS 12 MESES)", "conta": conta, "valor": v}
+        itens = [l("RECEITAS CORRENTES (I)", 100e6), l("ICMS", 60e6), l("Transferências Correntes", 40e6), l("Cota-Parte do FPE", 30e6)]
+        r = a.ler_estado(itens)
+        self.assertEqual((r["ICMS"], r["Repasses"], r["FPE"]), (60, 40, 30))
+        self.assertIsNone(a.ler_estado(itens[:2]))
+
 
 if __name__ == "__main__":
     unittest.main()

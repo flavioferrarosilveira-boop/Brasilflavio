@@ -9,7 +9,7 @@ import municipios
 import ramos
 import seguranca
 import prefeituras
-import social, commodities, programas, bancos, projecoes, empresas, genero
+import social, commodities, programas, bancos, projecoes, empresas, genero, arrecadacao
 from comum import agora, baixar, baixar_json, com_prazo, gravar, ler, numero, fmi
 from config import SGS, IBGE, UFS, IBGE_UF, FOCUS, FMI, BM, PAISES, G20, UE, SECOES
 
@@ -374,6 +374,7 @@ def main():
     blocos = dict((("Estados", lambda: estados(series.get("ipca_mes", {}).get("pontos", []))), ("Banco Central, Boletim Focus", focus), ("Comparação mundial", mundo),
                             ("Tesouro Nacional: gasto federal por área", lambda: gastos.coletar(series.get("ipca_mes", {}).get("pontos", []), status)),
                             ("Tesouro Nacional: contas dos estados", lambda: contas.coletar({c: v[0] for c, v in UFS.items()}, series.get("ipca_mes", {}).get("pontos", []), status)),
+                            ("Arrecadação", lambda: arrecadacao.coletar({c: v[0] for c, v in UFS.items()}, series.get("ipca_mes", {}).get("pontos", []), status)),
                             ("Ministério do Trabalho: Novo Caged por estado", lambda: caged.coletar({v[0]: v[1] for v in UFS.values()}, status)),
                             ("BRICS", lambda: brics.coletar(status)),
                             ("Moeda", lambda: moeda.coletar(sgs, status)),
