@@ -200,6 +200,8 @@ ul.noticias li>:last-child{display:block;text-align:left;margin-top:3px}
 .termo{position:relative;margin:34px 0 18px}
 .termo-barra{display:flex;gap:2px;height:28px}
 .termo-barra span{color:#fff;font-size:.82rem;line-height:28px;text-align:center;border-radius:4px;min-width:0}
-.termo-barra .melhor{background:#0a7f1c}.termo-barra .estavel{background:#6d6d6d}.termo-barra .pior{background:#c42f30}
+.termo-barra .melhor{background:#0a7f1c}.termo-barra .estavel{background:#f2c200;color:#0b0b0b}.termo-barra .pior{background:#c42f30}
 .termo-marca{position:absolute;top:-8px;bottom:-6px;width:4px;margin-left:-2px;background:var(--tinta);border-radius:2px;box-shadow:0 0 0 2px var(--sup)}
 .termo-marca b{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:.84rem;white-space:nowrap}
+.termo-mini{height:6px;border-radius:3px;background:var(--grade);margin-top:6px;overflow:hidden}
+.termo-mini i{display:block;height:100%;border-radius:3px}

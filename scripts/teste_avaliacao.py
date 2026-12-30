@@ -527,5 +527,29 @@ class Ciencia(unittest.TestCase):
         self.assertEqual((sum(s["orgao"].values()), sum(s["emprestimo"].values())), (1500, 1500))
 
 
+class Vida(unittest.TestCase):
+    def test_cesta(self):
+        import vida
+        nomes = list(vida.CAPITAIS)
+        linha = lambda c, v: "<tr>" + "".join(f"<td>{x}</td>" for x in [c, *v]) + "</tr>"
+        t = linha("", nomes + ["Macaé"]) + linha("10-2026", ["1.018,49"] * 27 + ["-"]) + linha("11-2026", ["-"] + ["700,10"] * 26 + ["-"])
+        c = vida.cesta(t)
+        self.assertEqual((len(c), c["SP"]), (27, {"2026-10": 1018.49, "2026-11": 700.1}))
+        self.assertEqual(c[vida.CAPITAIS[nomes[0]]], {"2026-10": 1018.49})
+        with self.assertRaises(RuntimeError):
+            vida.cesta("<table></table>")
+
+    def test_necessario(self):
+        import vida
+        meses = lambda a: f"<b>{a}</b>" + "".join(f"<td>{m}</td><td>R$ 1.621,00</td><td>R$ {i + 1}.556,34</td>" for i, m in enumerate(vida.MESES))
+        v = vida.necessario("<th>Salário mínimo necessário</th>" + "".join(meses(a) for a in range(2026, 2014, -1)))
+        self.assertEqual((v["2026-11"], v["2016-01"], "2015-12" in v), (11556.34, 1556.34, False))
+
+    def test_esperanca_sem_projecao(self):
+        import vida
+        l = [{"A": a, "C": "SP", "U": "77.219"} for a in ("2025", "2026")] + [{"A": "2025", "C": "SUL", "U": "70"}]
+        self.assertEqual(vida.esperanca(l, 2025), {"SP": {"2025": 77.22}})
+
+
 if __name__ == "__main__":
     unittest.main()

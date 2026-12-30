@@ -53,6 +53,7 @@ function resumo() {
       h("div", { class: "legenda" }, [["melhor", "#0a7f1c", "Melhoraram"], ["estavel", "#6d6d6d", "Estáveis"], ["pior", "#c42f30", "Pioraram"]].map(([, cor, t]) => h("span", {}, h("i", { class: "q", style: `background:${cor}` }), t))))),
   ...noticiasBloco(),
   ...termometroBloco(),
+  ...cestaBloco(),
   h("h2", {}, "Escolha o que quer ver"), h("nav", { class: "atalhos", "aria-label": "Partes do painel" }, ABAS.slice(1).map(([k, t]) => h("a", { href: "#" + k }, h("b", {}, t), h("span", {}, SOBRE[k])))),
   h("div", { class: "grade dois" }, cartao("O que melhorou em um ano", "melhor", "Nenhum indicador melhorou."), cartao("O que piorou em um ano", "pior", "Nenhum indicador piorou.")),
   h("h2", {}, "Números principais"), h("p", { class: "fraco" }, "Valor mais recente de cada fonte e variação sobre o mesmo período do ano anterior."),
@@ -190,15 +191,16 @@ function mapaBrasil(met, sel, aoTocar, E = D.estados) {
   const G = D.mapa, m = E.metricas[met], caixa = h("div", { class: "mapa" });
   const com = Object.entries(E.ufs).filter(([, u]) => u.m[met]?.[0] != null).sort((a, b) => b[1].m[met][0] - a[1].m[met][0]);
   const pos = {}, faixa = {}, lim = {};
-  com.forEach(([k, u], i) => { const f = 5 - Math.floor(i * 5 / com.length), v = u.m[met][0]; pos[k] = i + 1; faixa[k] = f; (lim[f] ??= []).push(v); });
-  const fmt = v => valor(v, m.unidade, m.casas);
+  com.forEach(([k, u], i) => { const v = u.m[met][0], f = m.faixas ? m.faixas(v) : 5 - Math.floor(i * 5 / com.length); pos[k] = i + 1; faixa[k] = f; (lim[f] ??= []).push(v); });
+  /* m.faixas e m.cores: faixas fixas com cor e nome próprios (termômetro); sem elas, cinco grupos iguais */
+  const fmt = v => valor(v, m.unidade, m.casas), cor = f => m.cores ? m.cores[f][0] : `var(--r${f})`, tinta = f => m.cores ? m.cores[f][1] : `var(--rt${f})`;
   const desenha = () => {
     const L = caixa.clientWidth, dir = 40, esc = (L - dir) / G.w, A = G.h * esc, fs = L < 420 ? 10.5 : 13;
     const svg = s("svg", { viewBox: `0 0 ${L} ${A}`, height: A, role: "group", "aria-label": "Mapa do Brasil: " + m.nome });
     const terra = s("g", { transform: `scale(${esc})` }), rot = s("g", { "pointer-events": "none" });
     for (const [k, g] of Object.entries(G.ufs)) {
       const u = E.ufs[k], v = u.m[met]?.[0], f = faixa[k];
-      const p = s("path", { d: g.d, fill: f ? `var(--r${f})` : "var(--grade)", tabindex: 0, role: "button", "aria-pressed": String(k === sel), class: k === sel ? "uf sel" : "uf", "vector-effect": "non-scaling-stroke",
+      const p = s("path", { d: g.d, fill: f ? cor(f) : "var(--grade)", tabindex: 0, role: "button", "aria-pressed": String(k === sel), class: k === sel ? "uf sel" : "uf", "vector-effect": "non-scaling-stroke",
         "aria-label": `${u.nome}: ${fmt(v)}${pos[k] ? `, ${pos[k]}º de ${com.length}` : ""}` });
       const mostra = e => { const r = p.getBoundingClientRect(); dica.mostra(e.clientX || r.right, e.clientY || r.top, u.nome, [{ valor: fmt(v), nome: pos[k] ? `· ${pos[k]}º de ${com.length}` : "" }]); };
       p.addEventListener("pointermove", mostra); p.addEventListener("focus", mostra);
@@ -211,7 +213,7 @@ function mapaBrasil(met, sel, aoTocar, E = D.estados) {
       if (k === "GO") { x -= 13 * esc; y += 12 * esc; }
       if (k === "TO") y += 6 * esc;
       if (k === "DF") rot.append(s("text", { x, y: y + 4, "text-anchor": "middle", class: "uft halo", style: `font-size:${fs}px` }, k));
-      else rot.append(s("text", { x, y: y + 4, "text-anchor": "middle", class: "uft", style: `font-size:${fs}px;fill:${f ? `var(--rt${f})` : "var(--tinta2)"}` }, k));
+      else rot.append(s("text", { x, y: y + 4, "text-anchor": "middle", class: "uft", style: `font-size:${fs}px;fill:${f ? tinta(f) : "var(--tinta2)"}` }, k));
     }
     /* o estado escolhido vai por último para o contorno não ficar escondido pelos vizinhos */
     const atual = terra.querySelector(".sel"); if (atual) terra.append(atual);
@@ -226,11 +228,11 @@ function mapaBrasil(met, sel, aoTocar, E = D.estados) {
   };
   let larg = 0;
   new ResizeObserver(() => { if (caixa.clientWidth && caixa.clientWidth !== larg) { larg = caixa.clientWidth; desenha(); } }).observe(caixa);
-  const alto = m.unidade === "%" || m.bom < 0 ? "Maiores valores" : { renda_pc: "Os estados mais ricos, por pessoa", pib: "Os estados mais ricos, no total", pib_pc: "Os estados mais ricos, por pessoa" }[met] || "Os primeiros colocados";
+  const alto = m.alto ? m.alto : m.unidade === "%" || m.bom < 0 ? "Maiores valores" : { renda_pc: "Os estados mais ricos, por pessoa", pib: "Os estados mais ricos, no total", pib_pc: "Os estados mais ricos, por pessoa" }[met] || "Os primeiros colocados";
   return h("div", { class: "mapalado" }, caixa, h("div", {}, h("h4", {}, alto),
-    h("ol", { class: "ricos" }, com.slice(0, 7).map(([k, u]) => h("li", {}, h("button", { onclick: () => aoTocar(k) }, h("i", { style: `background:var(--r${faixa[k]})` }), h("span", {}, u.nome), h("b", {}, fmt(u.m[met][0])))))),
-    h("h4", {}, "Cores do mapa"), h("ul", { class: "cores" }, [5, 4, 3, 2, 1].filter(f => lim[f]).map(f => h("li", {}, h("i", { style: `background:var(--r${f})` }),
-      `${fmt(Math.min(...lim[f]))} a ${fmt(Math.max(...lim[f]))}`))), com.length < 27 && h("p", { class: "fraco peq" }, "Estados em cinza não têm este dado.")));
+    h("ol", { class: "ricos" }, com.slice(0, 7).map(([k, u]) => h("li", {}, h("button", { onclick: () => aoTocar(k) }, h("i", { style: `background:${cor(faixa[k])}` }), h("span", {}, u.nome), h("b", {}, fmt(u.m[met][0])))))),
+    h("h4", {}, "Cores do mapa"), h("ul", { class: "cores" }, [5, 4, 3, 2, 1].filter(f => lim[f]).map(f => h("li", {}, h("i", { style: `background:${cor(f)}` }),
+      `${m.cores ? m.cores[f][2] + ": " : ""}${fmt(Math.min(...lim[f]))} a ${fmt(Math.max(...lim[f]))}`))), com.length < 27 && h("p", { class: "fraco peq" }, "Estados em cinza não têm este dado.")));
 }
 let ufMet = "renda_pc", ufSel = "SP";
 const varUf = (m, v) => !v || v[0] == null || v[1] == null || !v[1] ? null : m.tipo === "taxa" ? v[0] - v[1] : (v[0] - v[1]) / Math.abs(v[1]) * 100;
@@ -747,7 +749,7 @@ function desenhar(topo = true) {
 }
 addEventListener("hashchange", () => desenhar());
 (async () => {
-  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "inflacao", "caged", "setores", "gastos", "contas", "pobreza", "mercado", "assembleias", "brics", "moeda", "turismo", "ramos", "seguranca", "prefeituras", "social", "bancos", "empresas", "genero", "arrecadacao", "orcamento", "poderes", "ciencia", "noticias", "projecoes", "programas", "commodities", "mapa", "atividades68"].map(async n => {
+  await Promise.all(["indicadores", "estados", "mundo", "focus", "focus_base", "atos", "historico", "status", "comercio", "inflacao", "caged", "setores", "gastos", "contas", "pobreza", "mercado", "assembleias", "brics", "moeda", "turismo", "ramos", "seguranca", "prefeituras", "social", "bancos", "empresas", "genero", "arrecadacao", "orcamento", "poderes", "ciencia", "vida", "noticias", "projecoes", "programas", "commodities", "mapa", "atividades68"].map(async n => {
     try { const r = await fetch(`${["mapa", "atividades68"].includes(n) ? "assets" : "data"}/${n}.json`, { cache: "no-cache" }); if (r.ok) D[n] = await r.json(); } catch { /* a tela avisa que falta o dado */ }
   }));
   for (const k in D.programas) if (!Object.keys(D.programas[k]).length) delete D.programas[k]; /* base vazia vale como ausente */

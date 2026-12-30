@@ -9,7 +9,7 @@ import municipios
 import ramos
 import seguranca
 import prefeituras
-import social, commodities, programas, bancos, projecoes, empresas, genero, arrecadacao, orcamento, poderes, noticias, ciencia
+import social, commodities, programas, bancos, projecoes, empresas, genero, arrecadacao, orcamento, poderes, noticias, ciencia, vida
 from comum import agora, baixar, baixar_json, com_prazo, gravar, ler, numero, fmi
 from config import SGS, IBGE, UFS, IBGE_UF, FOCUS, FMI, BM, PAISES, G20, UE, SECOES
 
@@ -378,6 +378,7 @@ def main():
                             ("Gasto por ministério", lambda: orcamento.coletar(series.get("ipca_mes", {}).get("pontos", []), status)),
                             ("Gasto do Congresso e da Justiça", lambda: poderes.coletar(series.get("ipca_mes", {}).get("pontos", []), status)),
                             ("Ciência e programa espacial", lambda: ciencia.coletar(series.get("ipca_mes", {}).get("pontos", []), status)),
+                            ("Saúde, educação e cesta básica", lambda: vida.coletar({c: v[0] for c, v in UFS.items()}, baixar_ibge, status)),
                             ("Notícias de economia", lambda: noticias.coletar(status)),
                             ("Ministério do Trabalho: Novo Caged por estado", lambda: caged.coletar({v[0]: v[1] for v in UFS.values()}, status)),
                             ("BRICS", lambda: brics.coletar(status)),
