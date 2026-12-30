@@ -55,7 +55,7 @@ function pjFrase(k) {
   t(() => { const [, q, v] = p("ipca"), [a, b] = S().ipca_12m.meta; return `A inflação deve ficar em ${v}, ${q.valor > b ? `acima do teto da meta, que é ${valor(b, "%", 1)}` : q.valor < a ? "abaixo do piso da meta" : "dentro da meta"}, e a Selic em ${p("selic")[2]}.`; });
   t(() => { const [, q, v, s] = p("desemprego"); return s === 0 ? `O desemprego pode ficar perto de ${v}, também sem direção clara.` : `O desemprego deve ${s < 0 ? "subir" : "cair"} para ${v}.`; });
   t(() => { const [, q, v] = p("divida"); return `A dívida do governo deve ${q.valor > q.igual ? "subir" : "cair"} de ${valor(q.igual, "%", 1)} para ${v} do PIB.`; });
-  t(() => { const [x, q, v, s] = p("pobreza"); return s === 0 ? `Na pobreza, os testes não apontam direção: partimos dos ${pjV(x, q.igual)} de hoje.` : `A pobreza deve ${s > 0 ? "cair" : "subir"} de ${pjV(x, q.igual)} para ${v}, com muita incerteza.`; });
+  t(() => { const [x, q, v, s] = p("pobreza"); return s === 0 ? `A pobreza não tem direção clara: a conta dá ${v}, contra ${pjV(x, q.igual)} hoje, com muita incerteza.` : `A pobreza deve ${s > 0 ? "cair" : "subir"} de ${pjV(x, q.igual)} para ${v}, com muita incerteza.`; });
   return F.join(" ");
 }
 function pjCartao(k) {
