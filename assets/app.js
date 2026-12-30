@@ -751,7 +751,9 @@ function desenhar(topo = true) {
   const nav = document.getElementById("abas"), abre = v => { nav.classList.toggle("aberto", v); botao.setAttribute("aria-expanded", String(v)); };
   const botao = h("button", { class: "menu", "aria-expanded": "false", onclick: () => abre(!nav.classList.contains("aberto")) }, h("span", {}, h("span", { class: "fraco" }, "Você está em: "), h("b", {}, ABAS.find(a => a[0] === id)[1])), h("span", { class: "abrir" }, "☰ Menu"));
   nav.classList.remove("aberto");
-  nav.replaceChildren(botao, h("div", { class: "itens" }, ABAS.map(([k, t]) => h("a", { href: "#" + k, "aria-current": k === id ? "page" : null, onclick: () => { if (k === id) abre(false); } }, t))));
+  nav.replaceChildren(botao, h("div", { class: "itens" }, ABAS.flatMap(([k, t]) => [k === "arrecadacao" ? h("span", { class: "rotulo" }, "Assuntos") : k === "assembleias" ? h("span", { class: "rotulo" }, "Leis e fontes") : null, h("a", { href: "#" + k, "aria-current": k === id ? "page" : null, onclick: () => { if (k === id) abre(false); } }, t)])));
+  /* na barra lateral do computador, deixa a aba atual à vista */
+  const aqui = nav.querySelector("[aria-current]"), yA = aqui.offsetTop; if (yA < nav.scrollTop || yA + aqui.offsetHeight > nav.scrollTop + nav.clientHeight) nav.scrollTop = yA - nav.clientHeight / 2;
   if (!topo) main.style.minHeight = main.offsetHeight + "px";
   main.replaceChildren(...TELAS[id]().flat(3).filter(Boolean));
   if (topo) { main.style.minHeight = ""; scrollTo(0, 0); } else scrollTo(0, y);
