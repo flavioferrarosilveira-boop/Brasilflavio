@@ -52,6 +52,7 @@ function resumo() {
       h("div", { class: "partes" }, parte("melhor", "Melhoraram"), parte("estavel", "Estáveis"), parte("pior", "Pioraram")),
       h("div", { class: "legenda" }, [["melhor", "#0a7f1c", "Melhoraram"], ["estavel", "#6d6d6d", "Estáveis"], ["pior", "#c42f30", "Pioraram"]].map(([, cor, t]) => h("span", {}, h("i", { class: "q", style: `background:${cor}` }), t))))),
   ...noticiasBloco(),
+  ...termometroBloco(),
   h("h2", {}, "Escolha o que quer ver"), h("nav", { class: "atalhos", "aria-label": "Partes do painel" }, ABAS.slice(1).map(([k, t]) => h("a", { href: "#" + k }, h("b", {}, t), h("span", {}, SOBRE[k])))),
   h("div", { class: "grade dois" }, cartao("O que melhorou em um ano", "melhor", "Nenhum indicador melhorou."), cartao("O que piorou em um ano", "pior", "Nenhum indicador piorou.")),
   h("h2", {}, "Números principais"), h("p", { class: "fraco" }, "Valor mais recente de cada fonte e variação sobre o mesmo período do ano anterior."),
