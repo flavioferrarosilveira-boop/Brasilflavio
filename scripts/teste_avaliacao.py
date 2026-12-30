@@ -294,6 +294,26 @@ class Novas(unittest.TestCase):
         self.assertGreater(dentro / tot, .68)
         self.assertLess(dentro / tot, .94)
 
+    def test_saldo_por_sexo(self):
+        import genero
+        pg = [["SALDO POR CARACTERÍSTICAS INDIVIDUAIS – BRASIL, JANEIRO A OUTUBRO /2026*", "Saldo por Sexo", "500.000 Superior Incompleto 36.261", "+ 576.467 + 687.468 400.000 304.028"]]
+        self.assertEqual(genero.saldo_sexo(pg, r"JANEIRO\s+A\s+", 1263935), [576467, 687468])
+        self.assertIsNone(genero.saldo_sexo(pg, r"JANEIRO\s+A\s+", 900000))  # não soma o total: recusa
+        self.assertEqual(genero.saldo_sexo([["Saldo por Sexo SEM AJUSTES", "-20.000 -8.074", "-24.586 27.857"]], "SEM AJUSTES", 3271), [-24586, 27857])
+
+    def test_pares_homens_mulheres(self):
+        import genero
+        x = lambda c, v: {"classificacoes": [{"id": "2", "categoria": {c: ""}}], "series": [{"localidade": {"id": "1"}, "serie": v}]}
+        d = [{"id": "9", "resultados": [x("5", {"202601": "3", "202602": "..."}), x("4", {"202601": "4", "202602": "5"})]}]
+        self.assertEqual(genero.pares(d), {9: {"202601": [4, 3]}})
+
+    def test_empresas_quadro_e_porte(self):
+        import empresas
+        aba = [{"A": "nome", "B": "Empresas Abertas", "D": "Estado", "E": "Empresas Abertas"}, {"A": "Abaeté - MG", "B": "48", "D": "Acre - AC", "E": "969"}, {"A": "Abaíra - BA", "B": "4"}]
+        self.assertEqual(empresas.quadro(aba, "Estado"), [{"Estado": "Acre - AC", "Empresas Abertas": "969"}])
+        self.assertEqual(len(empresas.quadro(aba, "nome")), 2)
+        self.assertEqual([empresas.tamanho(x) for x in (0, 5, 10, 30, 50, 100, 250, 500)], ["Micro"] * 2 + ["Pequena"] * 2 + ["Média"] * 2 + ["Grande"] * 2)
+
     def test_lista_do_nobel_completa(self):
         import json
         import pathlib
