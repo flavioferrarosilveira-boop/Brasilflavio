@@ -606,5 +606,16 @@ class SalarioDosPaises(unittest.TestCase):
             salario.resumir(salario.ler_csv(t))
 
 
+class TesteReforma(unittest.TestCase):
+    def test_etapas_sem_buraco_e_comeco_certo(self):
+        import datetime, pathlib, re
+        js = (pathlib.Path(__file__).resolve().parent.parent / "assets/reforma.js").read_text(encoding="utf-8")
+        e = re.findall(r'^  \["(\d{4}-\d\d-\d\d)", "([\d-]+)", "', js, re.M)
+        self.assertEqual(len(e), 5)
+        for (_, fim), (ini, _) in zip(e, e[1:]):
+            self.assertEqual(datetime.date.fromisoformat(fim) + datetime.timedelta(1), datetime.date.fromisoformat(ini))
+        self.assertEqual(e[2][0], re.search(r'REF_INICIO = "([\d-]+)"', js).group(1))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -17,6 +17,7 @@ Painel da economia do Brasil e dos estados, atualizado duas vezes por dia (08h17
 | Setores | Agropecuária, indústria e serviços: peso, crescimento, emprego, salário e cada ramo |
 | Cesta básica | Preço nas capitais, peso no salário mínimo e custo da comida na América do Sul, Mercosul, G20 e BRICS |
 | Salário mínimo | Evolução desde 1994, inflação, cesta básica e o mínimo de outros países com a paridade do poder de compra |
+| Reforma tributária | O que sai e o que entra, etapas até 2033, alíquotas de 2027, devolução a famílias de baixa renda e novidades do dia |
 | Mercosul | Comércio do Brasil com os sócios, economia de cada membro e situação do bloco |
 | Comércio exterior | Importação e exportação por país, produto e estado |
 | Brasil no G20 | Posição do Brasil entre os 19 países do G20, com a União Europeia como referência |
