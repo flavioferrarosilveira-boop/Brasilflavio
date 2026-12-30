@@ -473,6 +473,37 @@ class Novas(unittest.TestCase):
         v = lambda mes, s="Realizada": {"Período - Data de início": f"01/{mes}/2026", "Situação": s, "Código do órgão superior": "20000", "Valor diárias": "10,00", "Valor passagens": "5,00", "Valor outros gastos": "1,00", "Valor devolução": "2,00"}
         self.assertEqual(o.somar_viagens([v("01"), v("12"), v("02", "Não realizada")], 11)["20000"], [1, 10, 4])
 
+    def test_poderes_separa_custo_do_orgao_do_dinheiro_que_passa(self):
+        import poderes as p
+        l = lambda o, nd, v, f="02", c="622130400": {"poder_orgao": o, "natureza_despesa": nd, "valor": v, "funcao": f, "conta_contabil": c}
+        s = p.somar([l("30301", "31901100", 10), l("30301", "33903900", 5, c="631400000"), l("30301", "31911300", 99), l("30301", "33909100", 700, "28"), l("30360", "33504300", 40, "28"), l("10101", "31901100", 999), l("30301", "31901100", 88, c="622130100")])
+        self.assertEqual(dict(s["orgao"]), {"30301": 15})
+        self.assertEqual(sum(s["tipo"].values()), 15)
+        self.assertEqual(s["passa"], {"Precatórios e outras dívidas do governo decididas pela Justiça": 700, "Fundos dos partidos e das campanhas": 40})
+        self.assertEqual((p.ORGAOS["30387"][1], p.ORGAOS["30354"][1], p.ORGAOS["30316"][1]), ("TRE-TO", "TRT da 24ª Região (MS)", "TRF da 6ª Região (MG)"))
+
+    def test_cota_dos_deputados_usa_o_sinal_do_documento(self):
+        import poderes as p
+        l = lambda t, doc, liq, mes="1", d="1": {"txtDescricao": t, "vlrDocumento": doc, "vlrLiquido": liq, "numMes": mes, "nuDeputadoId": d}
+        c, n = p.somar_camara([l("COMBUSTÍVEIS E LUBRIFICANTES.", "250.0", "-250.0"), l("PASSAGEM AÉREA - SIGEPA", "300", "300", d="2"), l("PASSAGEM AÉREA - SIGEPA", "-100", "-100", d="2"), l("TELEFONIA", "9", "-9", mes="10")], 9)
+        self.assertEqual((dict(c), n), ({"Combustível": 250, "Passagens": 200}, 2))
+
+    def test_noticias_so_30_dias_sem_repetir_e_so_do_site_da_fonte(self):
+        import noticias as n
+        hoje = datetime(2026, 12, 30, 12, tzinfo=n.BRT)
+        x = lambda t, d, u="https://www.camara.leg.br/", f="Câmara dos Deputados": {"titulo": t, "url": u + t, "data": d, "fonte": f, "tema": "x"}
+        l = n.juntar([x("velha", "2026-11-29T10:00-03:00"), x("limite", "2026-11-30T01:00-03:00")], [x("nova", "2026-12-30T09:00-03:00"), x("NOVA", "2026-12-29T09:00-03:00"), x("outro site", "2026-12-29T09:00-03:00", "https://exemplo.com/"),
+                      x("fonte retirada", "2026-12-29T09:00-03:00", f="Outra")], hoje)
+        self.assertEqual([i["titulo"] for i in l], ["nova", "limite"])
+
+    def test_noticias_le_rss_atom_e_escolhe_o_assunto(self):
+        import noticias as n
+        a = n.rss('\ufeff<feed xmlns="http://www.w3.org/2005/Atom"><entry><title type="text">A &amp;amp; B </title><updated>2026-12-30T08:33:04-03:00</updated><link rel="alternate" href="https://x/1"/></entry></feed>')
+        b = n.rss("<rss><channel><item><title>T</title><link>https://x/2</link><pubDate>Mon, 28 Dec 2026 22:01:00 GMT</pubDate></item></channel></rss>")
+        self.assertEqual((a[0][:2], a[0][2].day, b[0][2].hour), (("A & B", "https://x/1"), 30, 19))
+        self.assertRaises(RuntimeError, n.rss, '<!DOCTYPE x [<!ENTITY a "b">]><rss/>')
+        self.assertEqual([n.tema(t) for t in ("Copom mantém juros básicos", "Desemprego cai para 5%", "Dólar cai", "Caixa paga Bolsa Família", "Mapa das calçadas")], ["Juros, bancos e Pix", "Emprego e renda", "Bolsa e dólar", "Emprego e renda", None])
+
 
 if __name__ == "__main__":
     unittest.main()

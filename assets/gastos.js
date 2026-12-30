@@ -2,7 +2,7 @@
 /* Aba Gasto do governo, parte detalhada: Presidência, ministérios, tipos de gasto, viagens e cartão corporativo. Valores em R$ milhões. */
 const ORC_PRES = "20000";
 let orcOrg = "36000", orcTodos = false;
-const orcV = v => valor(v, "R$ mi"), orcTx = (p, X) => p[0] > 0 && p[1] > 0 ? txReal(reaisDe(X, p)) : p[0] > 0 ? "novo" : "–";
+const orcV = v => valor(v, "R$ mi"), orcTx = (p, X) => p[0] > 0 && p[1] > 0 ? txReal(reaisDe(X, p)).replace("mais que triplicou", "3× ou mais") : p[0] > 0 ? "novo" : "–";
 const ORC_PREP = [["das", /^(Cid|Mulh|Rela|Comu)/], ["de", /^(Minas|Portos)/], ["dos", /^(Transp|Direitos|Povos)/], ["do", /^(Desenv|Trab|Meio|Plan|Esp|Tur|Empr)/]];
 const orcMin = o => /^(Presid|Control|Advoc|Banco)/.test(o.nome) ? o.nome : `Ministério ${ORC_PREP.find(x => x[1].test(o.nome))?.[0] || "da"} ${o.nome}`;
 const orcQuando = X => X.mes === 12 ? `em ${X.ano}` : X.mes === 1 ? `em janeiro de ${X.ano}` : `de janeiro a ${new Date(2020, X.mes - 1, 1).toLocaleDateString("pt-BR", { month: "long" })} de ${X.ano}`;
@@ -18,7 +18,7 @@ function orcCartao() {
   const u = ms.at(-1), a = u.slice(0, 4), jan = y => ms.filter(m => m.startsWith(y) && m.slice(4) <= u.slice(4)), so = (l, o, i) => l.reduce((s, m) => s + (o ? C[m][o]?.[i] || 0 : Object.values(C[m]).reduce((t, v) => t + v[i], 0)), 0) / 1e3;
   return { C, ms, a, u, quando: orcQuando({ ano: +a, mes: +u.slice(4) }), soma: (o, i = 0) => [so(jan(a), o, i), so(jan(String(a - 1)), o, i)] };
 }
-const orcAncoras = () => D.orcamento ? [D.orcamento.despesas && ["orc-pres", "Presidência"], D.orcamento.despesas && ["orc-min", "Cada ministério"], D.orcamento.despesas && ["orc-tipo", "Tipos de gasto"], D.orcamento.viagens && ["orc-via", "Viagens"], D.orcamento.cartao && Object.keys(D.orcamento.cartao).length && ["orc-cart", "Cartão corporativo"]].filter(Boolean) : [];
+const orcAncoras = () => { const O = D.orcamento || {}, P = D.poderes?.orgaos; return [O.despesas && ["orc-pres", "Presidência"], P && ["pod-con", "Congresso"], P && ["pod-jus", "Justiça"], O.despesas && ["orc-min", "Cada ministério"], O.despesas && ["orc-tipo", "Tipos de gasto"], O.viagens && ["orc-via", "Viagens"], O.cartao && Object.keys(O.cartao).length && ["orc-cart", "Cartão corporativo"]].filter(Boolean); };
 function gastosDetalhe() {
   const O = D.orcamento, B = presidenciaBase(), V = O?.viagens, K = orcCartao(), out = []; if (!O) return out;
   const vTot = l => l[1] + l[2], vp = V?.orgaos[ORC_PRES], nomeDe = c => { const o = B?.X.orgaos.find(x => x.cod === c); return o ? o.nome : c; };
@@ -63,6 +63,6 @@ function gastosDetalhe() {
       bloco("Quem mais usa", `Total ${K.quando}.`, barras({ titulo: "Cartão corporativo por órgão", corResto: "var(--s1)", fmt: orcV, itens: cod.slice(0, 10).map(([c, v]) => ({ nome: nomeDe(c), valor: v[0], destaque: c === ORC_PRES })) }))),
       tabela(["Órgão", "Total", "Sob sigilo", `Mesmos meses de ${K.a - 1}`], cod.map(([c, v, g]) => [h("span", {}, nomeDe(c)), orcV(v[0]), valor(g[0] / v[0] * 100, "%", 0), orcV(v[1])])));
   }
-  out.push(h("p", { class: "fraco peq", style: "margin-top:12px" }, "Presidência, ministérios, viagens e cartão vêm do ", elo("Portal da Transparência", "https://portaldatransparencia.gov.br/download-de-dados"), ". O portal cobre só o Poder Executivo e conta o que foi pago. Congresso, Justiça e Ministério Público aparecem na parte por área, que vem do Tesouro e conta o serviço já entregue. Por isso os totais não são iguais. Pagamentos de um órgão federal a outro ficam de fora."));
+  out.push(h("p", { class: "fraco peq", style: "margin-top:12px" }, "Presidência, ministérios, viagens e cartão vêm do ", elo("Portal da Transparência", "https://portaldatransparencia.gov.br/download-de-dados"), ". O portal cobre só o Poder Executivo e conta o que foi pago. A parte por área vem do Tesouro, inclui Congresso e Justiça e conta o serviço já entregue. Por isso os totais não são iguais. Pagamentos de um órgão federal a outro ficam de fora."));
   return out;
 }
