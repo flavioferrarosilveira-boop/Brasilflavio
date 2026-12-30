@@ -591,5 +591,20 @@ class CodigosDoMdic(unittest.TestCase):
             brics.baixar_json = antes
 
 
+class SalarioDosPaises(unittest.TestCase):
+    def test_descarta_valor_dividido_por_12(self):
+        import salario
+        p, a = salario.limpar({"LCU": {"2022": 425.0, "2023": 450.0, "2024": 39.167}, "PPP": {"2023": 985.9, "2024": 87.0}})
+        self.assertEqual((a, p["PPP"], p["LCU"]), ("2024", {"2023": 985.9}, {"2022": 425.0, "2023": 450.0}))
+        self.assertIsNone(salario.limpar({"LCU": {"2023": 100.0, "2024": 90.0}})[1])
+
+    def test_ler_e_faltar(self):
+        import salario
+        t = "\ufeffref_area,classif1,time,obs_value\nBRA,CUR_TYPE_PPP,2024,559.3\nBRA,CUR_TYPE_USD,2024,\n"
+        self.assertEqual(salario.ler_csv(t), {"BRA": {"PPP": {"2024": 559.3}}})
+        with self.assertRaises(RuntimeError):
+            salario.resumir(salario.ler_csv(t))
+
+
 if __name__ == "__main__":
     unittest.main()
