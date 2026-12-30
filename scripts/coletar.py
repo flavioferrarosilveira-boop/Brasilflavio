@@ -9,7 +9,7 @@ import municipios
 import ramos
 import seguranca
 import prefeituras
-import social, commodities, programas, economistas
+import social, commodities, programas, economistas, projecoes
 from comum import agora, baixar, baixar_json, com_prazo, gravar, ler, numero, fmi
 from config import SGS, IBGE, UFS, IBGE_UF, FOCUS, FMI, BM, PAISES, G20, UE, SECOES
 
@@ -396,6 +396,10 @@ def main():
     for nome in blocos:
         if nome not in prontos:
             status(nome, False, f"passou do prazo de {PRAZO // 60} minutos; ficam os dados anteriores")
+    try:  # por último: usa o que as outras fontes acabaram de gravar
+        projecoes.coletar(baixar_ibge, status)
+    except Exception as e:
+        status("Projeções para 1 e 4 anos", False, str(e) or repr(e))
     gravar("status.json", {"gerado_em": agora().isoformat(timespec="minutes"), "fontes": STATUS})
     falhas = sum(not s["ok"] for s in STATUS)
     print(f"{len(STATUS) - falhas} coletas certas, {falhas} com falha")

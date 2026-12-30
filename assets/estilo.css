@@ -184,3 +184,14 @@ ul.umacol li>:last-child:first-child{text-align:left}
 .pensador h4+p{margin-top:0}
 ul.debate li{flex-direction:column;gap:2px}
 ul.umacol.debate li>:last-child:not(:first-child){max-width:none;text-align:left}
+/* Relatório final: projeções */
+.areas.umacol{grid-template-columns:1fr}
+.areas h4{margin:18px 0 4px;color:var(--verde)}
+.projs{display:grid;gap:10px}
+.proj{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--grade)}
+.proj>b{grid-column:1/-1}
+.proj>div{display:flex;flex-direction:column;min-width:0}
+@media(min-width:761px){.proj{grid-template-columns:2fr 1fr 1.4fr 1.4fr;align-items:start}.proj>b{grid-column:auto}}
+.selos{align-items:baseline}
+.proj .sinal{white-space:normal}
+.proj strong{overflow-wrap:anywhere}

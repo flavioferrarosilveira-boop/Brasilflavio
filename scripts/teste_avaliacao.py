@@ -251,6 +251,49 @@ class Novas(unittest.TestCase):
             c.conab(r)
         self.assertEqual(r, {"conab": {"Soja": [1]}})
 
+    def test_projecoes_contas(self):
+        import projecoes as p
+        self.assertEqual(p.n_mes(p.mes_n("2026-12") + 1), "2027-01")
+        (a, b), r2 = p.regressao([[1], [2], [3], [4]], [3, 5, 7, 9])
+        self.assertAlmostEqual(a, 1)
+        self.assertAlmostEqual(b, 2)
+        self.assertAlmostEqual(r2, 1)
+        reta = [2 + 3 * i for i in range(30)]  # uma reta não tem sobe e desce
+        self.assertTrue(all(abs(x - y) < 1e-6 for x, y in zip(p.tendencia_hp(reta, 1600), reta)))
+        # dívida de 100, juro igual ao crescimento e conta zerada: não muda
+        self.assertAlmostEqual(p.caminho(100, [(.05, .05, 0, 0)] * 4)[-1][0], 100)
+        self.assertAlmostEqual(p.caminho(80, [(0, .1, 2, 0)])[0][0], 86)
+        # em linha reta entre os fins de ano
+        self.assertAlmostEqual(p.no_mes({"2027": 10, "2028": 4}, "2028-06", 12, "2027-06"), 7)
+        self.assertAlmostEqual(p.no_mes({"2027": 10}, "2027-12", 12, "2026-12"), 10)
+        self.assertEqual(p.doze({f"2025-{m:02d}": 1 for m in range(1, 13)}), {"2025-12": 12})
+
+    def test_projecoes_sem_espiar_o_futuro(self):
+        import projecoes as p
+        import random
+        r = random.Random(1)
+        y = [10 + r.gauss(0, 1) for _ in range(60)]
+        t = p.testar(y, 4, 4, True)
+        y2 = y[:40] + [999] * 20  # mudar o futuro não pode mudar a previsão feita antes
+        t2 = p.testar(y2, 4, 4, True)
+        self.assertTrue(all(t[i][0] == t2[i][0] for i in t if i < 40))
+
+    def test_projecoes_faixa_acerta_oito_em_dez(self):
+        import projecoes as p
+        import random
+        r = random.Random(7)
+        dentro = tot = 0
+        for _ in range(60):
+            v, s = 50.0, []
+            for _ in range(100):
+                v += .5 * (50 - v) + r.gauss(0, 2)
+                s.append(v)
+            x = p.projetar({p.n_mes(24002 + 3 * i): a for i, a in enumerate(s[:92])}, "T", p.n_mes(24002 + 3 * 95), taxa=True)
+            tot += 1
+            dentro += x["min"] <= s[95] <= x["max"]
+        self.assertGreater(dentro / tot, .68)
+        self.assertLess(dentro / tot, .94)
+
     def test_lista_do_nobel_completa(self):
         import json
         import pathlib
