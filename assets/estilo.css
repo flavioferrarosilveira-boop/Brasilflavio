@@ -179,11 +179,7 @@ ul.umacol li>:last-child:first-child{text-align:left}
 .areas summary,.areas+details summary{cursor:pointer}
 .areas summary .selos{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:4px}
 @media(min-width:761px){.areas{grid-template-columns:1fr 1fr;align-items:start}}
-/* Economistas */
-.pensador h4{margin:14px 0 2px;color:var(--verde)}
-.pensador h4+p{margin-top:0}
-ul.debate li{flex-direction:column;gap:2px}
-ul.umacol.debate li>:last-child:not(:first-child){max-width:none;text-align:left}
+/* Listas e subtítulos nos cartões */
 /* Relatório final: projeções */
 .areas.umacol{grid-template-columns:1fr}
 .areas h4{margin:18px 0 4px;color:var(--verde)}

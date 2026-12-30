@@ -164,3 +164,38 @@ function pjAcerto() {
   return h("details", { class: "cartao" }, h("summary", {}, h("b", {}, "Quanto cada previsão errou no passado")), h("p", { class: "fraco peq" }, "Primeiro o erro médio da previsão; depois, o de quem dissesse “fica igual a hoje”. Se os dois são iguais, a previsão não ajuda, e usamos o valor de hoje."),
     tabela(["Número", "Em 1 ano", "Em 4 anos", "Como foi feita"], l.map(x => [x.nome, cel(x, "1"), cel(x, "4"), pjMelhor(x, x.h["1"])])));
 }
+/* números do dia já com o sinal (bom, médio, ruim), usados nos textos de cada área */
+function relBase() {
+  const I = S(), u = k => I[k].pontos.at(-1)[1], sg = k => ({ melhor: 1, estavel: 0, pior: -1 })[I[k].comp.sinal], p1 = v => valor(v, "%", 1), va = k => `${valorComp(I[k], I[k].comp.atual)} (${variacao(I[k].comp)} em um ano)`;
+  const g20 = (vals, bom) => relPos(vals, bom), fmi = k => { const m = D.mundo.metricas[k]; return Object.fromEntries(grupo().map(p => [p, doAno(m, p)?.[1]])); }, bm = k => Object.fromEntries(Object.entries(D.social.mundo[k]).map(([p, x]) => [p, x[1]]));
+  const pob = k => { const s = D.pobreza.brasil[k], [b, a] = Object.keys(s).sort().slice(-2); return [`${p1(s[a])} em ${a} (era ${p1(s[b])} em ${b})`, relSinal(s[a] - s[b], .2, -1)]; }, area = n => { const G = D.gastos, v = G.areas.find(a => a.nome === n).valor, x = muda(v[0], v[1] * G.inflacao); return [`${valor(v[0], "R$ mi")} de jan a ${MES[G.mes - 1]} de ${G.ano} (${pctS(x)}, sem a inflação)`, relSinal(x, 1)]; };
+  const real = () => ((1 + u("selic") / 100) / (1 + u("ipca_12m") / 100) - 1) * 100, foco = k => { const a = D.focus.itens[k].anos, y = Object.keys(a).sort(); return [a[y[0]], a[y[1]], y[0], y[1]]; };
+  const f = {
+    ppc: () => { const v = fmi("pib_pc_ppc"), p = g20(v, 1); return ["PIB por pessoa", `${valor(v.BRA, "US$ PPC", 0)}, ${p.pos}º lugar entre ${p.n} países do G20`, p.s, "a alta produção por pessoa", "a baixa produção por pessoa"]; },
+    renda: () => ["Renda média do trabalho", va("renda"), sg("renda"), "o salário que sobe", "o salário que cai"],
+    export: () => ["Exportações no ano", va("exportacoes"), sg("exportacoes"), "o mercado maior lá fora", "o mercado menor lá fora"],
+    saldo: () => ["Balança comercial no ano", va("balanca"), sg("balanca"), "o saldo maior nas trocas com o mundo", "o saldo menor nas trocas com o mundo"],
+    idp: () => ["Investimento estrangeiro no ano", va("idp"), sg("idp"), "o dinheiro de fora que chega às empresas", "o dinheiro de fora que diminui"],
+    divida: () => ["Dívida bruta do governo", va("divida_bruta") + ", em % do PIB", sg("divida_bruta"), "a dívida pública em queda", "a dívida pública em alta"],
+    nominal: () => ["Resultado do governo, com juros", `${valor(u("nominal"), "%", 2)} do PIB`, relSinal(u("nominal"), .5), "as contas no azul", "o governo que gasta bem mais do que arrecada"],
+    arrec: () => ["Arrecadação federal", va("arrecadacao"), sg("arrecadacao"), "a arrecadação em alta", "a arrecadação em queda"],
+    juro: () => { const r = real(); return ["Juro básico acima da inflação", `${p1(r)} ao ano (Selic de ${valor(u("selic"), "%", 2)})`, r > 5 ? -1 : r > 3 ? 0 : 1, "o crédito a preço razoável", "o crédito caro demais"]; },
+    alimentos: () => { const c = D.inflacao.casa, g = D.inflacao.geral.ano; return ["Comida para casa", `${pctS(c)} em 12 meses, contra ${pctS(g)} da inflação geral`, relSinal(c - g, .2, -1), "a comida que sobe menos que os outros preços", "a comida que sobe mais que os outros preços"]; },
+    m2: () => { const c = contaMoeda(), m = c.doze("m2"), p = c.doze("pib"); return ["Dinheiro na economia (M2) e PIB em reais", `${pctS(m)} e ${pctS(p)} em um ano`, relSinal(m - p, .5, -1), "o dinheiro que não cresce mais que a economia", "o dinheiro que cresce mais que a economia"]; },
+    desemp: () => ["Desemprego", va("desemprego"), sg("desemprego"), "o desemprego em queda", "o desemprego em alta"],
+    vagas: () => { const X = D.caged.setor, p = X.periodo, s = a => Object.entries(X.serie).filter(([k]) => k.startsWith(a) && k.slice(4) <= p.slice(4)).reduce((t, [, v]) => t + v, 0), a = s(p.slice(0, 4)), b = s(String(p.slice(0, 4) - 1)); return ["Vagas com carteira criadas no ano", `${vagas(a)} até ${perIbge(p, "M")} (era ${vagas(b)})`, Math.abs(a - b) < Math.abs(b) * .03 ? 0 : a > b ? 1 : -1, "mais vagas criadas que no ano anterior", "menos vagas criadas que no ano anterior"]; },
+    invest: () => ["Investimento em máquinas e obras", `${pctS(u("fbcf"))} em um ano`, relSinal(u("fbcf"), .2), "o investimento em alta", "o investimento em queda"],
+    taxa: () => { const m = D.mundo.metricas.investimento, v = Object.fromEntries(grupo().map(p => [p, doAno(m, p)?.[1]])); v.BRA = u("investimento"); const p = g20(v, 1); return ["Parte do PIB que é investida", `${p1(v.BRA)}, ${p.pos}º lugar entre ${p.n} países do G20`, p.s, "um país que investe muito", "um país que investe pouco"]; },
+    gini: () => { const v = bm("gini"), p = g20(v, -1); return ["Desigualdade (Gini)", `${nf(v.BRA, 1)}, ${p.n - p.pos + 1}º mais desigual entre ${p.n} países do G20`, p.s, "a riqueza bem dividida", "a riqueza mal dividida"]; },
+    regional: () => { const r = Object.values(D.estados.ufs).map(x => x.m.renda_pc).filter(x => x?.[0] && x[1]), q = i => Math.max(...r.map(x => x[i])) / Math.min(...r.map(x => x[i])); return ["Renda do estado mais rico e do mais pobre", `${nf(q(0), 1)} vezes (era ${nf(q(1), 1)})`, relSinal(q(0) - q(1), .05, -1), "os estados que se aproximam", "os estados que se afastam"]; },
+    endiv: () => ["Dívida das famílias", `${p1(u("endividamento"))} da renda de um ano (era ${p1(I.endividamento.comp.anterior)})`, sg("endividamento"), "as famílias menos endividadas", "as famílias mais endividadas"],
+    inad: () => ["Crédito atrasado", va("inadimplencia"), sg("inadimplencia"), "o calote em queda", "o calote em alta"],
+    confianca: () => ["Confiança do consumidor", `${nf(u("confianca"), 1)} pontos; acima de 100 é otimismo`, relSinal(u("confianca") - 100, 1), "a família confiante", "a família com medo de gastar"],
+    reservas: () => { const p = Object.fromEntries(I.importacoes.pontos.map(([m, v]) => [m.slice(0, 7), v])), k = u("reservas") / (soma12(p, ult(p)) / 12); return ["Reservas em dólar", `pagam ${nf(k, 0)} meses de importação`, k >= 3 ? 1 : -1, "o bom colchão de dólares", "o colchão de dólares pequeno"]; },
+    mulheres: () => { const s = D.genero.pnad.salario, t = Object.keys(s).sort(), a = s[t.at(-1)], b = s[t.at(-5)], q = x => x[1] / x[0] * 100; return ["Salário das mulheres", `${nf(q(a), 0)}% do salário dos homens no ${perIbge(t.at(-1).slice(0, 4) + t.at(-1).slice(4), "T")} (era ${nf(q(b), 0)}%)`, q(a) >= 95 ? 1 : -1, "mulheres e homens com salários parecidos", "as mulheres que ganham menos que os homens"]; },
+  };
+  const visto = {}, c = k => { if (!(k in visto)) { try { const x = f[k](); visto[k] = x[2] == null || /NaN|undefined/.test(x[1]) ? null : [...x, k]; } catch { visto[k] = null; } } return visto[k]; };
+  /* t: escolhe a frase conforme o sinal do dia; sem o dado, a explicação inteira é omitida */
+  const t = (k, bom, ruim, meio) => { const x = c(k); if (!x) throw 0; return x[2] > 0 ? bom : x[2] < 0 ? ruim : meio ?? ruim; };
+  return { c, t, u, p1, real };
+}

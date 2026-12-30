@@ -9,7 +9,7 @@ import municipios
 import ramos
 import seguranca
 import prefeituras
-import social, commodities, programas, economistas, projecoes, empresas, genero
+import social, commodities, programas, bancos, projecoes, empresas, genero
 from comum import agora, baixar, baixar_json, com_prazo, gravar, ler, numero, fmi
 from config import SGS, IBGE, UFS, IBGE_UF, FOCUS, FMI, BM, PAISES, G20, UE, SECOES
 
@@ -385,7 +385,7 @@ def main():
                             ("Pé-de-Meia, gás, remédios e moradia", lambda: programas.coletar(status)),
                             ("Empresas", lambda: empresas.coletar(baixar_ibge, status)),
                             ("Mulheres e homens no trabalho", lambda: genero.coletar(baixar_ibge, {c: v[0] for c, v in UFS.items()}, status)),
-                            ("Economistas", lambda: economistas.coletar(baixar_ibge, status)),
+                            ("FMI e Banco Mundial", lambda: bancos.coletar(status)),
                             ("Commodities", lambda: commodities.coletar(status)),
                             ("Turismo", lambda: turismo.coletar(sgs, baixar_ibge, status)),
                             ("Assembleias estaduais", lambda: assembleias.coletar(status)),

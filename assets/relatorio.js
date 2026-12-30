@@ -91,7 +91,7 @@ function relatorioResumo() {
 function relatorio() {
   const tit = h("h1", {}, "Relatório final: como está o Brasil"); if (!D.indicadores || !D.mundo) return [tit, vazio()];
   const R = relConta(); if (R.n == null || R.d == null) return [tit, vazio()];
-  const { A, ord } = R, topo = ord.slice(0, 3), fim = ord.slice(-3).reverse(), LE = ecoLib(), PJ = D.projecoes?.itens?.length, PQ = relPorques(), mu = relMudou(), g = D.status?.gerado_em;
+  const { A, ord } = R, topo = ord.slice(0, 3), fim = ord.slice(-3).reverse(), LE = relBase(), PJ = D.projecoes?.itens?.length, PQ = relPorques(), mu = relMudou(), g = D.status?.gerado_em;
   const chave = (x, s) => { const l = x.t.filter(q => q.s === s); return l.length ? `${relMin(l[0].nm)}: ${l[0].tx}` : ""; }, link = x => h("a", { href: "#" + x.aba }, x.nome);
   const lista = (l, s) => h("ul", { class: "lista umacol" }, l.map(x => h("li", {}, h("div", {}, h("b", {}, link(x)), chave(x, s) && h("div", { class: "fraco peq" }, chave(x, s).replace(/^./, c => c.toUpperCase()) + ".")))));
   const conta = s => A.reduce((t, x) => t + x.t.filter(q => q.s === s).length, 0), [bons, neutros, ruins] = [conta(1), conta(0), conta(-1)];

@@ -294,6 +294,24 @@ class Novas(unittest.TestCase):
         self.assertGreater(dentro / tot, .68)
         self.assertLess(dentro / tot, .94)
 
+    def test_banco_mundial_tabela(self):
+        import bancos as b
+        cab = "1  Macro Poverty Outlook / October 2026\nRecent history and projections    2025    2026e   2027f\n"
+        ln = [f"  {n} (x 2021)    -1.0     2.5    {i}.5" for i, n in enumerate(b.LINHAS)]
+        ed, r = b.ler_mpo(cab + "\n".join(ln))
+        self.assertEqual((ed, r["cresc"], r["pobreza"]["2027"]), ("202610", {"2025": -1.0, "2026": 2.5, "2027": .5}, 16.5))
+        with self.assertRaises(RuntimeError):
+            b.ler_mpo(cab + "\n".join(ln[1:]))  # falta uma linha
+        with self.assertRaises(RuntimeError):
+            b.ler_mpo(cab + "\n".join([ln[0].replace("2.5", "")] + ln[1:]))  # falta um ano
+
+    def test_banco_mundial_guarda_oito_edicoes(self):
+        import bancos as b
+        r = {}
+        for i in range(10):
+            b.guardar_edicao(r, f"20{20 + i}10", {"a": i})
+        self.assertEqual((len(r["edicoes"]), min(r["edicoes"])), (8, "202210"))
+
     def test_saldo_por_sexo(self):
         import genero
         pg = [["SALDO POR CARACTERÍSTICAS INDIVIDUAIS – BRASIL, JANEIRO A OUTUBRO /2026*", "Saldo por Sexo", "500.000 Superior Incompleto 36.261", "+ 576.467 + 687.468 400.000 304.028"]]
@@ -313,28 +331,6 @@ class Novas(unittest.TestCase):
         self.assertEqual(empresas.quadro(aba, "Estado"), [{"Estado": "Acre - AC", "Empresas Abertas": "969"}])
         self.assertEqual(len(empresas.quadro(aba, "nome")), 2)
         self.assertEqual([empresas.tamanho(x) for x in (0, 5, 10, 30, 50, 100, 250, 500)], ["Micro"] * 2 + ["Pequena"] * 2 + ["Média"] * 2 + ["Grande"] * 2)
-
-    def test_lista_do_nobel_completa(self):
-        import json
-        import pathlib
-        import re
-        import economistas as e
-        js = (pathlib.Path(__file__).parent.parent / "assets/nobel.js").read_text()
-        l = {int(a): json.loads(n) for a, n in re.findall(r"^\[(\d{4}), (\[.*?\]), ", js, re.M)}
-        self.assertEqual(list(l), list(range(1969, 2027)))
-        tam = [len(n) for n in l.values()]  # totais publicados pela Fundação Nobel
-        self.assertEqual((sum(tam), tam.count(1), tam.count(2), tam.count(3)), (101, 26, 21, 11))
-        self.assertEqual(len({x for n in l.values() for x in n}), 101)
-        with self.assertRaises(RuntimeError):
-            e.ler_nobel({"nobelPrizes": []})
-
-    def test_salario_por_sexo(self):
-        import economistas as e
-        t = {f"20250{i}": str(100 * i) for i in range(1, 6)}
-        x = lambda c, s: {"classificacoes": [{"categoria": {c: ""}}], "series": [{"serie": s}]}
-        r = e.ler_salario([{"resultados": [x("4", t | {"202506": "9"}), x("5", t | {"202506": "..."})]}])
-        self.assertEqual(r["202505"], [500, 500])
-        self.assertNotIn("202506", r)
 
     def test_programas_casas_sem_canceladas(self):
         import programas as p
