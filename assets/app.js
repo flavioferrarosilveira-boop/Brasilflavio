@@ -738,7 +738,7 @@ function fontes() {
     h("h2", {}, "Como a nota é calculada"), h("p", {}, "Cada indicador é comparado com o mesmo período do ano anterior. Melhorou vale 100, ficou estável vale 50, piorou vale 0. A nota é a média, com peso maior para PIB, inflação, emprego e contas públicas. A partir de 60 o país está avançando; entre 40 e 59 os sinais são mistos; abaixo de 40 está piorando."),
     h("p", {}, "A nota mede direção, não nível: um país com dívida alta pode ter nota boa se a dívida estiver caindo. O dólar e as importações aparecem sem julgamento, porque subir pode ser bom ou ruim. Valores marcados como corrigidos pela inflação usam o IPCA."),
     p.length ? tabela(["Indicador", "Peso", "Melhora quando", "Estável se variar menos de"], p.map(x => [x.nome, String(x.peso), x.bom > 0 ? "sobe" : x.bom < 0 ? "cai" : "–", x.comp ? nf(x.comp.limiar, 1) + (x.comp.unidade_variacao === "%" ? "%" : " p.p.") : "–"])) : null,
-    h("h2", {}, "Limites"), h("p", {}, "O painel é atualizado duas vezes por dia, mas cada indicador só muda quando o órgão divulga: o dólar é diário, a inflação é mensal, o PIB é trimestral e o PIB dos estados sai com cerca de dois anos de atraso."),
+    h("h2", {}, "Limites"), h("p", {}, "O painel se atualiza sozinho três vezes por dia, depois das 5h, das 12h e das 18h40 de Brasília (pode atrasar um pouco), mas cada indicador só muda quando o órgão divulga: o dólar é diário, a inflação é mensal, o PIB é trimestral e o PIB dos estados sai com cerca de dois anos de atraso."),
     h("h2", {}, "O que ainda não está aqui"), h("ul", {}, ["Projetos das assembleias de 13 estados"].map(t => h("li", {}, t))),
     h("h2", {}, "Situação da última coleta"), h("p", { class: "fraco" }, f.length ? `${f.length - ruins.length} de ${f.length} coletas funcionaram. Quando uma fonte falha, o painel mantém o último dado válido.` : "Nenhuma coleta registrada."),
     f.length ? tabela(["Fonte", "Situação", "Detalhe"], [...ruins, ...f.filter(x => x.ok)].map(x => [x.fonte, h("span", { class: "sinal " + (x.ok ? "melhor" : "pior") }, x.ok ? "✓ certa" : "✕ falhou"), x.detalhe.length > 70 ? x.detalhe.slice(0, 70) + "…" : x.detalhe])) : null];
@@ -767,4 +767,12 @@ addEventListener("hashchange", () => desenhar());
   const g = D.status?.gerado_em;
   document.getElementById("atualizado").textContent = g ? `Atualizado em ${dt(g.slice(0, 10))} às ${g.slice(11, 16)}` : "";
   desenhar();
+  /* página que ficou aberta: ao voltar para ela, recarrega se já saiu atualização nova */
+  let visto = Date.now();
+  const confere = async () => {
+    if (document.hidden || Date.now() - visto < 10 * 6e4) return;
+    visto = Date.now();
+    try { const r = await fetch("data/status.json", { cache: "no-cache" }), n = r.ok && (await r.json()).gerado_em; if (n && n !== g) location.reload(); } catch { /* sem internet: fica como está */ }
+  };
+  document.addEventListener("visibilitychange", confere); addEventListener("pageshow", confere);
 })();

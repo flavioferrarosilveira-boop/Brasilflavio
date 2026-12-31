@@ -2,8 +2,9 @@ name: Atualizar painel
 
 on:
   schedule:
-    - cron: "17 11 * * *"   # 08h17 de Brasília
-    - cron: "43 21 * * *"   # 18h43 de Brasília, depois das divulgações do dia
+    # O GitHub atrasa os horários marcados, às vezes em horas. O robô acorda duas vezes por hora
+    # e scripts/precisa.py só deixa coletar uma vez depois de 5h, 12h e 18h40 de Brasília.
+    - cron: "11,41 * * * *"
   workflow_dispatch:
   push:
     paths: ["scripts/**", "assets/**", "index.html", ".github/workflows/atualizar.yml"]
@@ -13,12 +14,25 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: painel
-  cancel-in-progress: false
-
 jobs:
+  hora:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      coletar: ${{ steps.ver.outputs.coletar }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - id: ver
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then python3 scripts/precisa.py | tee -a "$GITHUB_OUTPUT"; else echo "coletar=sim" >> "$GITHUB_OUTPUT"; fi
   painel:
+    needs: hora
+    if: needs.hora.outputs.coletar == 'sim'
+    concurrency:
+      group: painel
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment:
@@ -26,6 +40,8 @@ jobs:
       url: ${{ steps.pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

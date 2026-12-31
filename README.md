@@ -1,6 +1,6 @@
 # Brasil em Dia: indicadores de evolução econômica
 
-Painel da economia do Brasil e dos estados, atualizado duas vezes por dia (08h17 e 18h43 de Brasília) com dados oficiais.
+Painel da economia do Brasil e dos estados, atualizado três vezes por dia (depois das 5h, das 12h e das 18h40 de Brasília) com dados oficiais.
 
 | Aba | O que mostra |
 |---|---|

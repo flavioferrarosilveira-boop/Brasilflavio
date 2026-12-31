@@ -617,5 +617,21 @@ class TesteReforma(unittest.TestCase):
         self.assertEqual(e[2][0], re.search(r'REF_INICIO = "([\d-]+)"', js).group(1))
 
 
+class TesteHoraDeColetar(unittest.TestCase):
+    def test_uma_coleta_por_horario(self):
+        import datetime, precisa
+        d = datetime.datetime.fromisoformat
+        for ultima, agora, certo in (
+            ("2026-12-30T22:58-03:00", "2026-12-31T04:50-03:00", False),  # madrugada: a da noite ainda vale
+            ("2026-12-30T22:58-03:00", "2026-12-31T05:11-03:00", True),
+            ("2026-12-31T05:12-03:00", "2026-12-31T08:41-03:00", False),
+            ("2026-12-31T05:12-03:00", "2026-12-31T15:11+00:00", True),   # 12h11 em Brasília
+            ("2026-12-31T12:12-03:00", "2026-12-31T21:41+00:00", True),   # 18h41
+            ("2026-12-31T18:45-03:00", "2027-01-01T02:41+00:00", False),
+            ("2026-12-29T18:45-03:00", "2026-12-31T01:00-03:00", True),   # perdeu um dia inteiro
+            (None, "2026-12-31T01:00-03:00", True), ("quebrado", "2026-12-31T01:00-03:00", True)):
+            self.assertEqual(precisa.precisa(ultima, d(agora)), certo, (ultima, agora))
+
+
 if __name__ == "__main__":
     unittest.main()
