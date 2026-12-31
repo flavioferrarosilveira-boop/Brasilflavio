@@ -18,7 +18,7 @@ function orcCartao() {
   const u = ms.at(-1), a = u.slice(0, 4), jan = y => ms.filter(m => m.startsWith(y) && m.slice(4) <= u.slice(4)), so = (l, o, i) => l.reduce((s, m) => s + (o ? C[m][o]?.[i] || 0 : Object.values(C[m]).reduce((t, v) => t + v[i], 0)), 0) / 1e3;
   return { C, ms, a, u, quando: orcQuando({ ano: +a, mes: +u.slice(4) }), soma: (o, i = 0) => [so(jan(a), o, i), so(jan(String(a - 1)), o, i)] };
 }
-const orcAncoras = () => { const O = D.orcamento || {}, P = D.poderes?.orgaos; return [O.despesas && ["orc-pres", "Presidência"], P && ["pod-con", "Congresso"], P && ["pod-jus", "Justiça"], O.despesas && ["orc-min", "Cada ministério"], O.despesas && ["orc-tipo", "Tipos de gasto"], D.ciencia?.agora && ["cie", "Ciência e tecnologia"], D.ciencia?.agora && ["esp", "Programa espacial"], O.viagens && ["orc-via", "Viagens"], O.cartao && Object.keys(O.cartao).length && ["orc-cart", "Cartão corporativo"]].filter(Boolean); };
+const orcAncoras = () => { const O = D.orcamento || {}, P = D.poderes?.orgaos; return [O.despesas && ["orc-pres", "Presidência"], P && ["pod-con", "Congresso"], P && ["pod-jus", "Justiça"], O.despesas && ["orc-min", "Cada ministério"], O.despesas && ["orc-tipo", "Tipos de gasto"], O.viagens && ["orc-via", "Viagens"], O.cartao && Object.keys(O.cartao).length && ["orc-cart", "Cartão corporativo"]].filter(Boolean); };
 function gastosDetalhe() {
   const O = D.orcamento, B = presidenciaBase(), V = O?.viagens, K = orcCartao(), out = []; if (!O) return out;
   const vTot = l => l[1] + l[2], vp = V?.orgaos[ORC_PRES], nomeDe = c => { const o = B?.X.orgaos.find(x => x.cod === c); return o ? o.nome : c; };
