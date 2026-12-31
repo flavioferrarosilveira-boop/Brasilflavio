@@ -4,6 +4,7 @@ from datetime import datetime
 import assembleias
 import caged
 import comum
+import divida
 import contas
 import gastos
 import inflacao
@@ -631,6 +632,30 @@ class TesteHoraDeColetar(unittest.TestCase):
             ("2026-12-29T18:45-03:00", "2026-12-31T01:00-03:00", True),   # perdeu um dia inteiro
             (None, "2026-12-31T01:00-03:00", True), ("quebrado", "2026-12-31T01:00-03:00", True)):
             self.assertEqual(precisa.precisa(ultima, d(agora)), certo, (ultima, agora))
+
+
+class TesteDivida(unittest.TestCase):
+    def abas(self, mes="Nov/26", soma=100):
+        ms = [f"{m}/{a}" for a in ("25", "26") for m in "Jan Fev Mar Abr Mai Jun Jul Ago Set Out Nov Dez".split()][:23]
+        ms[-1] = mes
+        cab = {f"C{i}": m for i, m in enumerate(ms)}
+        deit = lambda *l: [cab] + [{"A": n} | {f"C{i}": str(v) for i in range(23)} for n, v in l]
+        pe = lambda nomes, vals: [{"A": "Mês"} | {f"K{i}": n for i, n in enumerate([*nomes, "Total"])}, {"A": "46327"} | {f"K{i}": str(v) for i, v in enumerate(vals)}]
+        d = list(divida.DONOS)
+        d[0] += " 1"
+        return {"2.1": deit(("DPF EM PODER DO PÚBLICO", 100), ("DPFe ¹", 4)), "2.4": pe(divida.TIPOS, [20, 24, soma - 48, 4, 0, 100]), "2.7": pe(d, [30, 20, 20, 10, 3, 3, 4, 10, 100]),
+                "3.1": pe(["Até 12 meses"], [20, 100]), "3.7": deit(("DPF", 4)), "4.2": deit(("DPF", 12.9)), "2.9": deit(("I.1 - Emissão/Resgate Líquido", 1000), ("I.2 - Juros  Apropriados", 9000))}
+
+    def test_le_a_planilha(self):
+        r = divida.ler_rmd(self.abas())
+        self.assertEqual((r["mes"], r["estoque"]["2026-11"], r["externa"]["2026-11"]), ("2026-11", 100, 4))
+        self.assertEqual(r["donos"]["2026-11"]["bancos"], 30)
+        self.assertEqual(r["fatores"]["2026"], [99, 11, 11])
+
+    def test_recusa_planilha_que_nao_fecha(self):
+        for a in (self.abas(soma=80), self.abas(mes="Dez/26")):
+            with self.assertRaises(RuntimeError):
+                divida.ler_rmd(a)
 
 
 if __name__ == "__main__":

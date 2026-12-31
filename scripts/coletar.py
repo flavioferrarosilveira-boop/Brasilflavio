@@ -9,7 +9,7 @@ import municipios
 import ramos
 import seguranca
 import prefeituras
-import social, commodities, programas, bancos, projecoes, empresas, genero, arrecadacao, orcamento, poderes, noticias, ciencia, vida, idh, dieta, mercosul, salario
+import social, commodities, programas, bancos, projecoes, empresas, genero, arrecadacao, orcamento, poderes, noticias, ciencia, vida, idh, dieta, mercosul, salario, divida
 from comum import agora, baixar, baixar_json, com_prazo, gravar, ler, numero, fmi
 from config import SGS, IBGE, UFS, IBGE_UF, FOCUS, FMI, BM, PAISES, G20, UE, SECOES
 
@@ -387,6 +387,7 @@ def main():
                             ("Custo da alimentação", lambda: dieta.coletar(sorted({*G20, *brics.MEMBROS, *mercosul.TODOS}), status)),
                             ("Salário mínimo dos países", lambda: salario.coletar(sorted({*G20, *brics.MEMBROS, *mercosul.TODOS}), status)),
                             ("Moeda", lambda: moeda.coletar(sgs, status)),
+                            ("Dívida pública", lambda: divida.coletar(sgs, status)),
                             ("Setores em detalhe", lambda: ramos.coletar(sgs, baixar_ibge, status)),
                             ("Municípios", lambda: municipios.coletar(baixar_ibge, status)),
                             ("Segurança", lambda: seguranca.coletar(status)),
