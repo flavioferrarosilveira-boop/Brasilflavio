@@ -5,6 +5,7 @@ import assembleias
 import caged
 import comum
 import divida
+import estrutura
 import contas
 import gastos
 import inflacao
@@ -656,6 +657,37 @@ class TesteDivida(unittest.TestCase):
         for a in (self.abas(soma=80), self.abas(mes="Dez/26")):
             with self.assertRaises(RuntimeError):
                 divida.ler_rmd(a)
+
+
+class TesteEstrutura(unittest.TestCase):
+    def test_le_o_decreto(self):
+        t = "O PRESIDENTE resolve: E X O N E R A R x. EXONERAR ANA DE SOUZA do cargo de Ministra de Estado da Saúde. NOMEAR JOSÉ D'ÁVILA, para exercer, interinamente, o cargo de Ministro de Estado Chefe da Casa Civil da Presidência da República, sem prejuízo das atribuições. DESIGNAR RUI LIMA, para substituir o Ministro de Estado da Fazenda. NOMEAR LIA REIS, para exercer o cargo de Assessora do Ministro de Estado da Defesa."
+        self.assertEqual(estrutura.ler_decreto(t), [["E", "ANA DE SOUZA", "Ministério da Saúde", False], ["N", "JOSÉ D'ÁVILA", "Casa Civil", True]])
+
+    def refaz(self, *atos, hoje="2027-02-01"):
+        return estrutura.refazer([[d, op, n, p, i, "x"] for d, op, n, p, i in atos], hoje)
+
+    def test_separa_troca_de_saida_curta_e_de_interino(self):
+        S = "Ministério da Saúde"
+        c, _, t, v = self.refaz(("2023-01-01", "N", "ANA LIMA", S, False), ("2023-02-01", "E", "ANA LIMA", S, False), ("2023-02-03", "N", "ANA LIMA", S, False),
+                                ("2024-05-01", "E", "ANA LIMA", S, False), ("2024-05-01", "N", "RUI SÁ", S, True), ("2024-06-01", "N", "IVO REIS", S, False))
+        self.assertEqual([(x["data"], x["sai"], x["entra"]) for x in t], [("2024-06-01", "ANA LIMA", "IVO REIS")])
+        self.assertEqual((len(v), c["saude"]["nome"], c["saude"]["desde"]), (1, "IVO REIS", "2024-06-01"))
+
+    def test_posse_do_novo_governo_nao_conta_como_troca(self):
+        c, _, t, _ = self.refaz(("2026-01-13", "N", "ANA LIMA", "Ministério da Justiça e Segurança Pública", False), ("2027-01-05", "E", "ANA LIMA", "Ministério da Justiça e Segurança Pública", False),
+                                ("2027-01-05", "N", "RUI SÁ", "Ministério da Justiça", False))
+        self.assertEqual((t, c["justica"]["nome"], c["justica"]["pasta"]), ([], "RUI SÁ", "Ministério da Justiça"))
+
+    def test_supremo_entra_e_sai(self):
+        _, s, t, _ = self.refaz(("2027-01-20", "E", "LUIZ FUX", "Supremo Tribunal Federal", False), ("2027-01-25", "N", "ANA LIMA", "Supremo Tribunal Federal", False))
+        self.assertNotIn("LUIZ FUX", [m["nome"] for m in s])
+        self.assertEqual((s[-1]["nome"], t[-1]["stf"]), ("ANA LIMA", True))
+
+    def test_reconhece_o_anunciado_so_na_pasta_dele(self):
+        l = {"pessoas": {}, "anunciados": [["Jorge Viana", "Q1", "Ministério do Meio Ambiente"]]}
+        self.assertEqual(estrutura.identificar("JORGE NEY VIANA MACEDO", "Ministério do Meio Ambiente", l), ["Jorge Viana", "Q1"])
+        self.assertIsNone(estrutura.identificar("JORGE NEY VIANA MACEDO", "Ministério da Pesca", l))
 
 
 if __name__ == "__main__":
