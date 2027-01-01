@@ -6,6 +6,7 @@ import caged
 import comum
 import divida
 import estrutura
+import religiao
 import contas
 import gastos
 import inflacao
@@ -688,6 +689,22 @@ class TesteEstrutura(unittest.TestCase):
         l = {"pessoas": {}, "anunciados": [["Jorge Viana", "Q1", "Ministério do Meio Ambiente"]]}
         self.assertEqual(estrutura.identificar("JORGE NEY VIANA MACEDO", "Ministério do Meio Ambiente", l), ["Jorge Viana", "Q1"])
         self.assertIsNone(estrutura.identificar("JORGE NEY VIANA MACEDO", "Ministério da Pesca", l))
+
+
+
+class TesteReligiao(unittest.TestCase):
+    def test_tira_as_criancas_e_soma_as_partes(self):
+        v = [(("0", "0"), "1", 2000, 100), (("0", "1140"), "1", 2000, 10), (("0", "1141"), "1", 2000, 10), (("7", "0"), "1", 2000, 20), (("8", "0"), "1", 2000, 5), (("7", "1140"), "1", 2000, 3)]
+        self.assertEqual(religiao.dez_ou_mais(v, 2000, {"7": "evangelica", "8": "evangelica"}), {"total": 80, "evangelica": 22})
+
+    def test_grupo_ausente_nao_vira_zero(self):
+        v = [(("0", "0"), "1", 2000, 100), (("7", "0"), "1", 2000, None)]
+        self.assertRaises(RuntimeError, religiao.dez_ou_mais, v, 2000, {"7": "evangelica"})
+        self.assertRaises(RuntimeError, religiao.confere, {"catolica": 60, "evangelica": None, "sem": 10}, 100, "x")
+
+    def test_grupos_somam_o_total(self):
+        religiao.confere({"catolica": 60000, "evangelica": 30000, "sem": 9990}, 100000, "x")
+        self.assertRaises(RuntimeError, religiao.confere, {"catolica": 60000, "evangelica": 30000, "sem": 5000}, 100000, "x")
 
 
 if __name__ == "__main__":

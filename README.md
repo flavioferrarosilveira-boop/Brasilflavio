@@ -8,6 +8,7 @@ Painel da economia do Brasil e dos estados, atualizado três vezes por dia (depo
 | Este ano × ano anterior | Cada indicador contra o mesmo período do ano anterior |
 | Próximos 4 anos | Projeções do mercado (Focus) e do FMI, e o diário desde 27/12/2026 |
 | Estrutura do governo | Árvore com presidente, ministros, Congresso e STF, com fotos, e quantas trocas houve por ano |
+| Religião | Todas as religiões do país, segundo o Censo do IBGE: Brasil, estados, idade, sexo, cor e estudo |
 | Dívida pública | Tamanho, juros, por que cresce, efeito na economia, donos dos títulos e G20 |
 | Aeroespacial | Gasto público com foguetes, satélites e bases, ano a ano e em outros países |
 | Gasto do governo | Para onde vai o dinheiro federal: saúde, educação, Previdência, juros e demais áreas |

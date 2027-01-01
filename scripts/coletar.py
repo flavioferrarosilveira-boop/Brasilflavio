@@ -9,7 +9,7 @@ import municipios
 import ramos
 import seguranca
 import prefeituras
-import social, commodities, programas, bancos, projecoes, empresas, genero, arrecadacao, orcamento, poderes, noticias, ciencia, vida, idh, dieta, mercosul, salario, divida, estrutura
+import social, commodities, programas, bancos, projecoes, empresas, genero, arrecadacao, orcamento, poderes, noticias, ciencia, vida, idh, dieta, mercosul, salario, divida, estrutura, religiao
 from comum import agora, baixar, baixar_json, com_prazo, gravar, ler, numero, fmi
 from config import SGS, IBGE, UFS, IBGE_UF, FOCUS, FMI, BM, PAISES, G20, UE, SECOES
 
@@ -389,6 +389,7 @@ def main():
                             ("Moeda", lambda: moeda.coletar(sgs, status)),
                             ("Dívida pública", lambda: divida.coletar(sgs, status)),
                             ("Estrutura do governo", lambda: estrutura.coletar(status)),
+                            ("Religião", lambda: religiao.coletar(baixar_ibge, {c: v[0] for c, v in UFS.items()}, status)),
                             ("Setores em detalhe", lambda: ramos.coletar(sgs, baixar_ibge, status)),
                             ("Municípios", lambda: municipios.coletar(baixar_ibge, status)),
                             ("Segurança", lambda: seguranca.coletar(status)),
